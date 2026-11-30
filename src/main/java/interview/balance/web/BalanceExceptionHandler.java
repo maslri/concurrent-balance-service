@@ -6,6 +6,7 @@ import java.util.List;
 import interview.balance.exception.AccountNotFoundException;
 import interview.balance.exception.BalanceOverflowException;
 import interview.balance.exception.InsufficientFundsException;
+import interview.balance.exception.InvalidBalanceRequestException;
 import interview.balance.exception.SameAccountTransferException;
 import interview.balance.exception.TransactionConflictException;
 
@@ -19,6 +20,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class BalanceExceptionHandler {
+
+    @ExceptionHandler(InvalidBalanceRequestException.class)
+    public ProblemDetail handleInvalidBalanceRequest(InvalidBalanceRequestException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, exception.getMessage()
+        );
+        problem.setTitle("Invalid balance request");
+        problem.setProperty("code", "INVALID_BALANCE_REQUEST");
+        return problem;
+    }
 
     public record FieldViolation(String field, String message) {}
 
