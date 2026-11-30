@@ -4,24 +4,24 @@
 
 ## English
 
-A Java 21 service for crediting, debiting, and transferring funds. Account-level locking protects balances, transfers update both sides as one operation, and retrying an identical successful transaction ID applies its effect once per service instance.
+This Java 21 project handles credits, withdrawals, and transfers in memory. In the first test below, two requests each try to withdraw 700 from an account that holds 1,000. Either request can go first. One succeeds, the other is declined, and the account ends at 300.
 
-| Requirement | Behavior |
+| What happens? | What the service does |
 | --- | --- |
-| Two withdrawals race for the same funds | Each checks the balance under the account lock. A withdrawal that exceeds the remaining balance fails. |
-| A transfer cannot complete | Both balances stay at their previous values when validation or arithmetic fails. |
-| An identical successful request is retried | The retry returns normally without changing any balance. |
-| A successful transaction ID is reused with different details | The service rejects the request as a conflict. |
+| Two requests try to spend the same funds | Each checks the balance when it gets the account lock. The later request sees whatever funds are left. |
+| A transfer fails a check or would overflow the destination balance | Both accounts keep their existing balances. |
+| A caller retries a successful request with the same details | The call succeeds and leaves the balances as they are. |
+| A caller reuses a successful transaction ID with different details | The service reports a conflict. |
 
 [Build and run tests](#build-and-run-tests) · [Design](#design) · [Test coverage](#test-coverage) · [Trade-offs](#trade-offs)
 
 ![Concurrent debit test walkthrough: two requests withdraw 700 from an account with 1,000. One succeeds, one is rejected, and the final balance is 300.](docs/diagrams/concurrent-debit.gif)
 
-*Illustrated schedule for `onlyOneOfTwoConcurrentDebitsSucceeds`. Either worker may acquire the lock first.*
+*One possible run of `onlyOneOfTwoConcurrentDebitsSucceeds`.*
 
 ### Build and run tests
 
-Use **JDK 21** and **Maven 3.6.3+** from the directory containing [pom.xml](pom.xml). The first build may need internet access to resolve dependencies.
+You’ll need **JDK 21** and **Maven 3.6.3 or later**. Open a terminal in the folder with [pom.xml](pom.xml) and run the commands below. Maven may download dependencies the first time.
 
 ```sh
 mvn -v
@@ -29,9 +29,9 @@ mvn test
 mvn package
 ```
 
-`mvn -v` should report Java 21. `mvn package` runs the tests and creates `target/balance-service-0.1.0-SNAPSHOT.jar`. The current suite has **28 test invocations**. No external service or environment configuration is required.
+Check that `mvn -v` reports Java 21. Run `mvn test` to run the **28 test cases**. If you also want the JAR, `mvn package` runs the tests and writes it to `target/balance-service-0.1.0-SNAPSHOT.jar`. Maven and the JDK are enough to run the suite.
 
-The public API is the Java [BalanceService](src/main/java/interview/balance/BalanceService.java) interface. Instantiate the service once and reuse it for related calls:
+To call the service from Java, create an [InMemoryBalanceService](src/main/java/interview/balance/InMemoryBalanceService.java) with the opening balances and keep using that instance. In the example below, the second call retries the same transfer. A ends at 800 and B at 700.
 
 ```java
 import interview.balance.BalanceService;
@@ -52,7 +52,7 @@ class Example {
 }
 ```
 
-Spring Boot supplies the application entry point and Maven packaging. The [BalanceApplication](src/main/java/interview/balance/BalanceApplication.java) starts the Spring context. Callers and tests construct the in-memory service directly with their initial accounts. The project exposes a Java API only.
+[BalanceApplication](src/main/java/interview/balance/BalanceApplication.java) starts Spring Boot, and the Boot Maven plugin packages the JAR. The example and tests call the Java [BalanceService](src/main/java/interview/balance/BalanceService.java) interface directly.
 
 ### Design
 
@@ -73,7 +73,9 @@ flowchart LR
 
 #### Transfer and lock order
 
-Transfers acquire both account locks in ascending account ID order, regardless of the direction of the transfer. With accounts A and B, both A → B and B → A acquire A before B. This prevents a circular wait between transfers. Once both locks are held, the service computes the debit and credit in local variables. It writes the two balances only after both calculations succeed. The locks are released in reverse order via `finally`, including on failure.
+Say two transfers arrive together, one from A to B and one from B to A. If each grabs its source account first, each can end up holding the lock the other needs. The service uses account IDs to decide which lock comes first, so both transfers lock A before B.
+
+With both locks held, the service works out what the two balances would be. It writes them only if both calculations succeed. That matters when, for example, the debit is valid but the credit would overflow. The `finally` blocks release the locks in reverse order even if a calculation throws.
 
 ```mermaid
 flowchart TD
@@ -85,22 +87,22 @@ flowchart TD
     Reject --> Release
 ```
 
-A single `getBalance` uses the account lock. Two separate calls can observe different points in time, so callers should treat each result as a single-account read.
+`getBalance` locks the account it reads. If you call it for A and then for B, a transfer could finish between those two calls. Each result describes its own account at the time it was read.
 
 #### Transaction IDs and retries
 
-`ConcurrentHashMap.compute` coordinates requests for the same transaction ID. An unseen ID runs the operation and records the request after success. A simultaneous duplicate observes the recorded request once the first successful operation finishes. Each record includes the operation, source or target account, transfer destination when applicable, and amount.
+Suppose a credit goes through but the caller never receives the reply. The caller can send the same request again with the same ID. `ConcurrentHashMap.compute` makes concurrent callers with that ID take turns checking the record. The service saves the operation type, account IDs, and amount after success, so it can tell a genuine retry from an ID reused for another operation.
 
 | State of the transaction ID | Behavior |
 | --- | --- |
-| Unseen | Execute the operation and record the request on success. |
-| Successful, identical request | Return normally without reapplying the operation. |
-| Successful, different request | Throw `IllegalArgumentException`; keep the original record. |
-| Previous attempt failed | The failure leaves no success record. A retry can execute if the request can now succeed. |
+| New ID | Run the operation and save its details if it succeeds. |
+| Same request as a prior success | Return without moving money again. |
+| Same ID, different details | Throw `IllegalArgumentException` and keep the original record. |
+| Previous attempt failed | Leave the ID available. For example, a withdrawal that failed for lack of funds can succeed after a deposit. |
 
 ![Retry test walkthrough: two identical credits share tx-1. The first successful execution adds 200 to 1,000 and the retry returns without a second credit.](docs/diagrams/concurrent-retry.gif)
 
-*Illustrated schedule for `concurrentRetriesWithSameTransactionIdCreditOnlyOnce`. The same retry policy applies to debit and transfer.*
+*One possible run of `concurrentRetriesWithSameTransactionIdCreditOnlyOnce`. Withdrawals and transfers follow the same rule.*
 
 #### Validation
 
@@ -120,37 +122,37 @@ Balances and amounts use integer units. Initial balances must be present and non
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | 2 | Competing withdrawals and progress on account B while account A is locked |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | 17 | Account routing, validation, transfer failure and atomicity, opposite-direction transfers, retries, ID conflicts, and 300 mixed operations with distinct IDs |
 
-Concurrent tests coordinate the start with latches and use bounded waits on worker futures before reading balances. The account independence test holds A's lock while a separate worker credits B. The animations illustrate possible schedules; actual outcomes are checked by JUnit.
+In the concurrency tests, latches let the workers start from a shared checkpoint. The tests wait for their results with a timeout before checking the balances. One test deliberately holds A’s lock and checks that a separate worker can credit B before A’s lock is released. The GIFs show possible run orders, while JUnit checks what actually happened.
 
 ### Trade-offs
 
-- **Per-account locks.** Independent accounts have separate locks, while a busy account serializes its updates. Transfers hold two locks briefly. The transaction registry can also delay distinct IDs that contend for the same internal hash bin while a callback is running.
-- **In-memory state.** Account balances and successful IDs live in one service instance. A restart loses both, and another instance has its own state. The registry grows with the number of successful IDs. Evicting records would require an explicit retry window, since an expired retry could be applied again.
-- **Durable deployment.** For a multi-instance service that must survive restarts, a follow-up design would commit the balance changes and a uniquely constrained transaction record in one database transaction.
-- **Performance evidence.** The tests check correctness and completion under controlled concurrency. No throughput or latency benchmark is included.
+- **Where requests can wait.** A busy account processes its updates one at a time. Transfers hold two account locks. Even requests with different IDs can briefly wait for each other if those IDs land in the same internal bucket of the transaction map.
+- **What stays in memory.** Each service instance holds its own balances and successful transaction IDs. Restarting it clears both. The records grow with the number of successful IDs. Before deleting old records, we’d need to agree on how long callers may retry, because an ID can execute again once its record is gone.
+- **What a durable version would need.** To share state across instances and survive restarts, the balance updates and a transaction record with a unique ID could be committed together in one database transaction.
+- **What we measured.** The tests check results and whether the concurrent work finishes. Throughput and latency would need a separate benchmark.
 
 ---
 
 ## فارسی
 
-سرویس مدیریت موجودی حساب با **Java 21** برای واریز، برداشت و انتقال وجه. هر حساب قفل مستقل دارد. انتقال هر دو موجودی را به‌صورت اتمیک تغییر می‌دهد و تکرار یک درخواست موفق با همان شناسه، در همان نمونه سرویس فقط یک بار اثر می‌گذارد.
+این پروژه با **Java 21** واریز، برداشت و انتقال وجه را در حافظه مدیریت می‌کند. برای دیدن مسئله اصلی، از تست زیر شروع کنید. دو درخواست هم‌زمان می‌خواهند هرکدام ۷۰۰ واحد از حسابی با موجودی ۱۰۰۰ برداشت کنند. هرکدام زودتر قفل را بگیرد برداشت می‌کند. درخواست دیگر رد می‌شود و ۳۰۰ واحد در حساب می‌ماند.
 
 | سناریو | رفتار سرویس |
 | --- | --- |
-| دو برداشت هم‌زمان از یک حساب | هر برداشت موجودی را زیر قفل حساب بررسی می‌کند. اگر مانده کافی نباشد، برداشت رد می‌شود. |
-| انتقال با خطای اعتبارسنجی یا سرریز | موجودی هر دو حساب روی مقدار قبلی می‌ماند. |
-| تکرار یک درخواست موفق با همان اطلاعات | سرویس بدون خطا برمی‌گردد و موجودی دوباره تغییر نمی‌کند. |
-| استفاده از شناسه‌ یک تراکنش موفق برای درخواستی متفاوت | درخواست جدید به‌دلیل تعارض رد می‌شود. |
+| دو درخواست از یک موجودی برداشت می‌کنند | هر درخواست وقتی قفل را گرفت، مانده همان لحظه را می‌بیند و با همان عدد تصمیم می‌گیرد. |
+| انتقال رد می‌شود یا موجودی مقصد سرریز می‌کند | موجودی هیچ‌کدام از حساب‌ها تغییر نمی‌کند. |
+| درخواست موفق دوباره با همان شناسه و اطلاعات می‌رسد | فراخوانی بدون خطا تمام می‌شود و پول دوباره جابه‌جا نمی‌شود. |
+| شناسه یک تراکنش موفق برای درخواستی متفاوت استفاده می‌شود | سرویس درخواست جدید را به‌دلیل تعارض رد می‌کند. |
 
 [ساخت و اجرای تست](#ساخت-و-اجرای-تست) · [طراحی](#طراحی) · [پوشش تست](#پوشش-تست) · [محدودیت‌های طراحی](#ملاحظات-طراحی)
 
 ![دو برداشت هم‌زمان ۷۰۰ واحدی از موجودی ۱۰۰۰. یکی موفق می‌شود، دیگری رد می‌شود و مانده نهایی ۳۰۰ است.](docs/diagrams/concurrent-debit.gif)
 
-*یک ترتیب اجرای ممکن برای تست `onlyOneOfTwoConcurrentDebitsSucceeds`. هرکدام از دو نخ ممکن است قفل را اول بگیرد.*
+*یکی از حالت‌هایی که در تست `onlyOneOfTwoConcurrentDebitsSucceeds` ممکن است رخ دهد.*
 
 ### ساخت و اجرای تست
 
-از **JDK 21** و **Maven 3.6.3 یا بالاتر** استفاده کنید. دستورها را در پوشه‌ای اجرا کنید که [pom.xml](pom.xml) در آن قرار دارد. اولین ساخت ممکن است برای دریافت وابستگی‌ها به اینترنت نیاز داشته باشد.
+برای اجرا **JDK 21** و **Maven 3.6.3 یا بالاتر** کافی است. ترمینال را در پوشه [pom.xml](pom.xml) باز کنید. بار اول ممکن است Maven بعضی وابستگی‌ها را دانلود کند.
 
 ```sh
 mvn -v
@@ -158,9 +160,9 @@ mvn test
 mvn package
 ```
 
-در خروجی `mvn -v` باید Java 21 را ببینید. `mvn package` تست‌ها را اجرا می‌کند و فایل `target/balance-service-0.1.0-SNAPSHOT.jar` را می‌سازد. مجموعه فعلی **۲۸ اجرای تست** دارد و برای اجرای آن به سرویس بیرونی یا تنظیمات محیطی پروژه نیاز نیست.
+اول ببینید که `mvn -v` نسخه ۲۱ جاوا را نشان می‌دهد. با `mvn test` می‌توانید **۲۸ مورد تست** را اجرا کنید. اگر فایل JAR هم می‌خواهید، `mvn package` تست‌ها را اجرا می‌کند و فایل `target/balance-service-0.1.0-SNAPSHOT.jar` را می‌سازد.
 
-رابط عمومی پروژه [BalanceService](src/main/java/interview/balance/BalanceService.java) است. یک نمونه از سرویس بسازید و برای فراخوانی‌های مرتبط از همان نمونه استفاده کنید:
+برای استفاده از سرویس در جاوا، یک [InMemoryBalanceService](src/main/java/interview/balance/InMemoryBalanceService.java) با موجودی‌های اولیه بسازید و همان نمونه را برای درخواست‌های بعدی نگه دارید. در مثال زیر درخواست انتقال دو بار فرستاده می‌شود و در نهایت مانده A برابر ۸۰۰ و مانده B برابر ۷۰۰ است.
 
 ```java
 import interview.balance.BalanceService;
@@ -181,7 +183,7 @@ class Example {
 }
 ```
 
-Spring Boot نقطه ورود برنامه و بسته‌بندی Maven را فراهم می‌کند. کلاس [BalanceApplication](src/main/java/interview/balance/BalanceApplication.java) محیط Spring را راه‌اندازی می‌کند. فراخواننده‌ها و تست‌ها سرویس حافظه‌ای را مستقیم، با موجودی‌های اولیه خودشان، می‌سازند. رابط سرویس از نوع Java API است.
+[BalanceApplication](src/main/java/interview/balance/BalanceApplication.java) برنامه را با Spring Boot راه می‌اندازد و پلاگین Spring Boot در Maven فایل JAR را بسته‌بندی می‌کند. مثال بالا و تست‌ها متدهای [BalanceService](src/main/java/interview/balance/BalanceService.java) را مستقیم از جاوا صدا می‌زنند.
 
 ### طراحی
 
@@ -202,7 +204,9 @@ flowchart LR
 
 #### انتقال و ترتیب گرفتن قفل‌ها
 
-انتقال، فارغ از جهت آن، هر دو قفل را به ترتیب صعودی شناسه حساب‌ها می‌گیرد. انتقال از A به B و از B به A هر دو اول قفل A و بعد قفل B را می‌گیرند. این ترتیب از چرخه انتظار بین انتقال‌ها جلوگیری می‌کند. در حالی که هر دو قفل گرفته شده‌اند، مانده جدید مبدأ و مقصد در دو متغیر محلی محاسبه می‌شوند. هر دو مانده فقط بعد از موفقیت هر دو محاسبه ثبت می‌شوند. قفل‌ها با `finally` و به ترتیب معکوس آزاد می‌شوند، حتی وقتی محاسبه خطا بدهد.
+فرض کنید هم‌زمان یک انتقال از A به B و یکی از B به A برسد. اگر هر درخواست اول قفل حساب مبدأ را بگیرد، ممکن است هرکدام قفلی را نگه دارد که دیگری منتظرش است. برای جلوگیری از این وضعیت، سرویس ترتیب قفل‌ها را از روی شناسه حساب تعیین می‌کند. در هر دو جهت، اول A قفل می‌شود و بعد B.
+
+سرویس وقتی هر دو قفل را دارد، مانده جدید دو حساب را حساب می‌کند و فقط وقتی هر دو محاسبه موفق باشند، آن‌ها را می‌نویسد. مثلاً اگر کسر مبلغ از مبدأ ممکن باشد اما جمع مبلغ با مانده مقصد سرریز کند، موجودی هیچ حسابی عوض نمی‌شود. بلوک‌های `finally` قفل‌ها را به ترتیب معکوس آزاد می‌کنند، حتی اگر محاسبه به خطا بخورد.
 
 ```mermaid
 flowchart TD
@@ -214,22 +218,22 @@ flowchart TD
     Reject --> Release
 ```
 
-هر فراخوانی `getBalance` قفل همان حساب را می‌گیرد. دو فراخوانی جدا ممکن است مانده‌ها را در دو لحظه متفاوت بخوانند، پس هر نتیجه فقط وضعیت همان حساب را نشان می‌دهد.
+`getBalance` برای خواندن موجودی، قفل همان حساب را می‌گیرد. اگر اول A و بعد B را بخوانید، ممکن است در فاصله دو فراخوانی یک انتقال کامل شود. بنابراین هر عدد مانده حساب خودش را در لحظه خواندن نشان می‌دهد.
 
 #### شناسه تراکنش و ارسال دوباره
 
-`ConcurrentHashMap.compute` درخواست‌های دارای یک شناسه تراکنش را هماهنگ می‌کند. برای شناسه تازه، عملیات اجرا می‌شود و مشخصات درخواست بعد از موفقیت ثبت می‌شوند. اگر درخواست تکراری هم‌زمان برسد، پس از تکمیل اجرای موفق، سابقه ثبت‌شده را می‌بیند. هر سابقه شامل نوع عملیات، شناسه حساب یا مبدأ، شناسه مقصد در انتقال، و مبلغ است.
+فرض کنید واریز انجام شده اما پاسخ به دست فراخواننده نرسیده است. می‌تواند همان درخواست را با همان شناسه دوباره بفرستد. اگر دو درخواست با یک شناسه هم‌زمان برسند، `ConcurrentHashMap.compute` باعث می‌شود بررسی سابقه آن شناسه به نوبت انجام شود. سرویس بعد از موفقیت، نوع عملیات، شناسه حساب‌ها و مبلغ را ذخیره می‌کند تا بتواند فرق بین تکرار همان درخواست و استفاده از شناسه برای کاری دیگر را تشخیص دهد.
 
 | وضعیت شناسه تراکنش | رفتار |
 | --- | --- |
-| شناسه تازه | عملیات اجرا می‌شود و در صورت موفقیت، مشخصات ثبت می‌شوند. |
-| سابقه موفق با اطلاعات یکسان | سرویس بدون تکرار اثر عملیات برمی‌گردد. |
-| سابقه موفق با اطلاعات متفاوت | `IllegalArgumentException` رخ می‌دهد و سابقه اصلی حفظ می‌شود. |
-| تلاش قبلی ناموفق بوده | رکورد موفقی ثبت نشده است. ارسال دوباره می‌تواند در صورت فراهم شدن شرایط موفق شود. |
+| شناسه تازه | سرویس عملیات را اجرا می‌کند و اگر موفق شد، جزئیات را نگه می‌دارد. |
+| همان درخواست قبلاً موفق شده | فراخوانی تمام می‌شود و پول دوباره جابه‌جا نمی‌شود. |
+| شناسه یکی است ولی جزئیات فرق دارند | سرویس `IllegalArgumentException` می‌دهد و سابقه قبلی را نگه می‌دارد. |
+| تلاش قبلی ناموفق بوده | شناسه هنوز قابل استفاده است. مثلاً برداشتی که به‌دلیل کمبود موجودی رد شده، ممکن است بعد از واریز موفق شود. |
 
 ![دو واریز هم‌زمان ۲۰۰ واحدی با شناسه tx-1. هر دو فراخوانی برمی‌گردند و موجودی فقط یک بار، از ۱۰۰۰ به ۱۲۰۰، افزایش می‌یابد.](docs/diagrams/concurrent-retry.gif)
 
-*یک ترتیب اجرای ممکن برای تست `concurrentRetriesWithSameTransactionIdCreditOnlyOnce`. همین قاعده برای برداشت و انتقال هم برقرار است.*
+*یکی از حالت‌های اجرای تست `concurrentRetriesWithSameTransactionIdCreditOnlyOnce`. همین قاعده برای برداشت و انتقال هم برقرار است.*
 
 #### اعتبارسنجی
 
@@ -249,11 +253,11 @@ flowchart TD
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | ۲ | رقابت دو برداشت و ادامه عملیات حساب B در حالی که قفل A گرفته شده است |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | ۱۷ | پیدا کردن حساب، اعتبارسنجی، خطا و اتمیک بودن انتقال، انتقال‌های معکوس هم‌زمان، تکرار و تعارض شناسه، و ۳۰۰ عملیات ترکیبی با شناسه‌های متفاوت |
 
-تست‌ها شروع کارها را با `CountDownLatch` هماهنگ می‌کنند و پیش از خواندن مانده نهایی، با `Future.get` تا مهلت مشخصی منتظر نتیجه نخ‌ها می‌مانند. تست استقلال حساب‌ها قفل A را نگه می‌دارد و در یک نخ دیگر به B واریز می‌کند. GIFها ترتیب‌های ممکن را نشان می‌دهند و JUnit نتیجه واقعی اجرا را بررسی می‌کند.
+در تست‌های هم‌زمان، نخ‌ها با `CountDownLatch` از یک نقطه آماده شروع می‌شوند. تست با `Future.get` تا مهلت مشخصی منتظر نتیجه می‌ماند و بعد مانده‌ها را می‌خواند. در یکی از تست‌ها، عمداً قفل A را نگه می‌داریم تا ببینیم آیا واریز به B پیش از آزاد شدن آن تمام می‌شود. GIFها چند ترتیب ممکن را نشان می‌دهند و نتیجه واقعی را JUnit بررسی می‌کند.
 
 ### ملاحظات طراحی
 
-- **قفل جدا برای هر حساب.** حساب‌های مستقل قفل‌های جدا دارند و تغییرهای یک حساب پرترافیک به نوبت اجرا می‌شوند. انتقال هم‌زمان دو قفل می‌گیرد. شناسه‌های متفاوت هم ممکن است اگر در یک بخش داخلی از جدول هش قرار بگیرند، هنگام اجرای تابع `compute` موقتاً منتظر بمانند.
-- **نگهداری وضعیت در حافظه.** مانده‌ها و سابقه تراکنش‌های موفق به یک نمونه سرویس محدودند. با راه‌اندازی دوباره از دست می‌روند و هر نمونه سابقه خودش را دارد. حافظه مورد نیاز با تعداد شناسه‌های موفق رشد می‌کند. پاک کردن سابقه به یک بازه معتبر برای retry نیاز دارد، چون درخواست منقضی‌شده ممکن است دوباره اعمال شود.
-- **استقرار پایدار.** برای چند نمونه سرویس و حفظ وضعیت پس از راه‌اندازی دوباره، می‌توان تغییر مانده‌ها و ثبت شناسه تراکنش با قید یکتایی را در یک تراکنش پایگاه داده انجام داد.
-- **ارزیابی کارایی.** تست‌ها درستی و کامل شدن عملیات را در سناریوهای هم‌زمان بررسی می‌کنند. این پروژه بنچمارک توان عملیاتی یا تأخیر ندارد.
+- **درخواست‌ها کجا منتظر می‌مانند؟** تغییرات یک حساب شلوغ به نوبت انجام می‌شوند و هر انتقال دو قفل می‌گیرد. گاهی حتی دو شناسه متفاوت هم منتظر هم می‌مانند، چون هر دو در یک بخش از جدول هش تراکنش‌ها قرار گرفته‌اند.
+- **چه چیزهایی در حافظه می‌مانند؟** هر نمونه سرویس مانده‌ها و شناسه‌های موفق خودش را دارد. با راه‌اندازی دوباره، هر دو از دست می‌روند. سابقه هم با تعداد تراکنش‌های موفق بزرگ می‌شود. پیش از پاک کردن سابقه‌های قدیمی باید مشخص کنیم تا چه زمانی می‌شود درخواست را دوباره فرستاد، چون بعد از حذف سابقه، همان شناسه ممکن است دوباره اجرا شود.
+- **برای نسخه پایدار چه چیزی لازم است؟** اگر چند نمونه سرویس داشته باشیم و بخواهیم داده‌ها بعد از راه‌اندازی دوباره باقی بمانند، می‌توانیم تغییر مانده‌ها و ثبت شناسه یکتای تراکنش را در یک تراکنش پایگاه داده انجام دهیم.
+- **تست‌ها چه چیزی را می‌سنجند؟** درستی نتیجه و به پایان رسیدن عملیات هم‌زمان. برای اندازه‌گیری توان عملیاتی و تأخیر، بنچمارک جدا لازم است.
