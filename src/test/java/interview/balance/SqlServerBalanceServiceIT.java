@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.annotation.DirtiesContext;
@@ -34,12 +35,13 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("db")
+@ActiveProfiles({"db", "mcp"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SqlServerBalanceServiceIT {
     private static final MSSQLServerContainer SQL_SERVER = new MSSQLServerContainer(
@@ -77,11 +79,23 @@ class SqlServerBalanceServiceIT {
     }
 
     @Test
-    void restReadsTheDatabaseBalance() throws Exception {
+    void restAndMcpReadTheDatabaseBalance() throws Exception {
         service.credit("A", 200, "http-read");
         mockMvc.perform(get("/api/v1/accounts/A/balance"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(1200));
+
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                        .header("MCP-Protocol-Version", "2025-03-26")
+                        .content("""
+                                {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                                    "name":"get_balance","arguments":{"accountId":"A"}
+                                }}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.structuredContent.balance").value("1200"));
     }
 
     @Test

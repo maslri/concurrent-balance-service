@@ -13,7 +13,7 @@ This Java 21 service handles credits, withdrawals, and transfers through a Java 
 | A caller retries a successful request with the same details | The call succeeds and leaves the balances as they are. |
 | A caller reuses a successful transaction ID with different details | The service reports a conflict. |
 
-[Challenge questions](#challenge-questions) · [Build and run tests](#build-and-run-tests) · [REST API](#rest-api) · [SQL Server setup](#sql-server-setup) · [Design](#design) · [Test coverage](#test-coverage)
+[Challenge questions](#challenge-questions) · [Build and run tests](#build-and-run-tests) · [REST API](#rest-api) · [SQL Server setup](#sql-server-setup) · [Local MCP demo](#local-mcp-demo) · [Design](#design) · [Test coverage](#test-coverage)
 
 ![Concurrent debit test walkthrough: two requests withdraw 700 from an account with 1,000. One succeeds, one is rejected, and the final balance is 300.](docs/diagrams/concurrent-debit.gif)
 
@@ -29,7 +29,7 @@ mvn test
 mvn package
 ```
 
-Check that `mvn -v` reports Java 21. `mvn test` runs **46 tests**, including the REST tests. It needs no Docker or database. `mvn package` also builds `target/balance-service-0.1.0-SNAPSHOT.jar`.
+Check that `mvn -v` reports Java 21. `mvn test` runs **52 tests**, including REST and MCP coverage, without Docker or a database. `mvn package` also builds `target/balance-service-0.1.0-SNAPSHOT.jar`.
 
 To call the service from Java, create an [InMemoryBalanceService](src/main/java/interview/balance/InMemoryBalanceService.java) with the opening balances and keep using that instance. In the example below, the second call retries the same transfer. A ends at 800 and B at 700.
 
@@ -107,13 +107,42 @@ Flyway creates [the schema](src/main/resources/db/migration/V1__create_balance_t
 
 The [JDBC implementation](src/main/java/interview/balance/SqlServerBalanceService.java) locks accounts in the same order as the memory version, using SQL Server update locks. It saves the request and all balance changes in the same database transaction. A failure rolls back both. A unique transaction ID coordinates separate service instances. With the DB profile, IDs are case-sensitive, at most 128 UTF-16 code units long, and cannot end in an ASCII space.
 
-To run all **56 tests**, start Docker and run `mvn -Pdb-it verify`. Testcontainers starts a separate SQL Server for the 10 database tests and accepts the SQL Server image EULA. You can run this command without setting up the demo database first.
+To run all **62 tests**, start Docker and run `mvn -Pdb-it verify`. Testcontainers starts a separate SQL Server for the 10 database tests and accepts the SQL Server image EULA. You can run this command without setting up the demo database first.
+
+### Local MCP demo
+
+The `mcp` profile lets a local MCP client read a demo balance through `get_balance`. The app serves the tool at **`http://127.0.0.1:8080/mcp`** over Streamable HTTP. It uses the same `BalanceService` as REST and needs no model API key. The endpoint is disabled by default.
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=mcp"
+```
+
+In another PowerShell window, try the same exchange an MCP client makes.
+
+```powershell
+$mcp = @{
+    Uri = 'http://127.0.0.1:8080/mcp'
+    Method = 'Post'
+    ContentType = 'application/json'
+    Headers = @{
+        Accept = 'application/json, text/event-stream'
+        'MCP-Protocol-Version' = '2025-03-26'
+    }
+}
+
+Invoke-RestMethod @mcp -Body '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"demo","version":"1.0"}}}'
+Invoke-RestMethod @mcp -Body '{"jsonrpc":"2.0","method":"notifications/initialized"}' | Out-Null
+(Invoke-RestMethod @mcp -Body '{"jsonrpc":"2.0","id":2,"method":"tools/list"}').result.tools
+(Invoke-RestMethod @mcp -Body '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_balance","arguments":{"accountId":"A"}}}').result.structuredContent
+```
+
+On a fresh run, the result for A is `{"accountId":"A","balance":"1000"}`. The balance is a decimal string so clients can represent the full Java `long` range exactly. To read balances from SQL Server instead, set the database variables as above and replace `mcp` with `db,mcp` in the startup command. MCP exposes only the balance read. The profile binds the app to localhost for a demo with test data.
 
 ### Design
 
 ```mermaid
 flowchart LR
-    Caller["REST controller or Java caller"] --> API["BalanceService"]
+    Caller["REST, MCP, or Java caller"] --> API["BalanceService"]
     API --> Service["InMemoryBalanceService"]
     API --> Jdbc["SqlServerBalanceService (db profile)"]
     Jdbc --> Sql["SQL Server: accounts and transactions"]
@@ -180,8 +209,9 @@ Balances and amounts use integer units. Initial balances must be present and non
 | [BalanceChangeTest](src/test/java/interview/balance/BalanceChangeTest.java) | 9 | Arithmetic, exact withdrawal, invalid amounts, insufficient funds, and overflow |
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | 2 | Competing withdrawals and progress on account B while account A is locked |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | 17 | Account routing, validation, transfer failure and atomicity, opposite-direction transfers, retries, ID conflicts, and 300 mixed operations with distinct IDs |
-| [BalanceControllerTest](src/test/java/interview/balance/BalanceControllerTest.java) | 18 | REST reads and writes, retries, validation, and problem responses |
-| [SqlServerBalanceServiceIT](src/test/java/interview/balance/SqlServerBalanceServiceIT.java) | 10 | DB profile wiring, demo accounts, separate service instances, retries, competing withdrawals, reverse transfers, and rollback after a failed second update |
+| [BalanceControllerTest](src/test/java/interview/balance/BalanceControllerTest.java) | 19 | REST reads and writes, retries, validation, problem responses, and MCP opt-in |
+| [BalanceMcpTest](src/test/java/interview/balance/BalanceMcpTest.java) | 5 | Protocol initialization, tool discovery, accurate balance reads, and errors for missing accounts |
+| [SqlServerBalanceServiceIT](src/test/java/interview/balance/SqlServerBalanceServiceIT.java) | 10 | REST and MCP over SQL Server, demo accounts, separate service instances, retries, competing withdrawals, reverse transfers, and rollback after a failed second update |
 
 In the concurrency tests, latches let the workers start from a shared checkpoint. The tests wait for their results with a timeout before checking the balances. One test deliberately holds A’s lock and checks that a separate worker can credit B before A’s lock is released. The GIFs show possible run orders, while JUnit checks what actually happened.
 
@@ -213,9 +243,10 @@ These questions follow the challenge's README and technical review sections.
 | --- | --- | --- |
 | **REST** | Reviewers can exercise the service and its retry behavior from an HTTP client. | It adds request validation, error mapping, and tests for the HTTP contract. |
 | **SQL Server and Flyway** | SQL Server keeps state across app restarts and lets app instances share one transaction history. Flyway creates the same schema from a fresh database. | Connections, database locks, migrations, and the growing transaction history need to be managed. |
-| **Docker Compose and Testcontainers** | Compose makes a local SQL Server easy to start. Testcontainers provides an isolated SQL Server to test the actual SQL and transaction behavior. | Database tests need Docker and an image download on first use. The default 46 tests run without them. |
+| **MCP** | A local client can read balances from the same service through one tool. | It adds a protocol adapter and dependencies. The endpoint stays off until the `mcp` profile is enabled. |
+| **Docker Compose and Testcontainers** | Compose makes a local SQL Server easy to start. Testcontainers provides an isolated SQL Server to test the actual SQL and transaction behavior. | Database tests need Docker and an image download on first use. The default 52 tests run without them. |
 
-**What is implemented, what is left, and what would come next?** The submission includes the core operations, REST, both storage modes, and concurrency and failure tests. Redis, Kafka, authentication, and a performance benchmark are outside this version. With more time, the next steps would be a retry policy for transient database failures and a benchmark comparing a busy account with traffic spread across multiple accounts. The [trade-offs](#trade-offs) section explains where requests can wait and what happens when old transaction records are deleted.
+**What is implemented, what is left, and what would come next?** The submission includes the core operations, REST, both storage modes, a read-only MCP tool, and concurrency and failure tests. Redis, Kafka, authentication, and a performance benchmark are outside this version. With more time, the next steps would be a retry policy for transient database failures and a benchmark comparing a busy account with traffic spread across multiple accounts. The [trade-offs](#trade-offs) section explains where requests can wait and what happens when old transaction records are deleted.
 
 ---
 
@@ -230,7 +261,7 @@ These questions follow the challenge's README and technical review sections.
 | درخواست موفق دوباره با همان شناسه و اطلاعات می‌رسد | فراخوانی بدون خطا تمام می‌شود و پول دوباره جابه‌جا نمی‌شود. |
 | شناسه یک تراکنش موفق برای درخواستی متفاوت استفاده می‌شود | سرویس درخواست جدید را به‌دلیل تعارض رد می‌کند. |
 
-[پاسخ به سؤال‌های پروژه](#پرسش-و-پاسخ-پروژه) · [ساخت و اجرای تست](#ساخت-و-اجرای-تست) · [رابط REST](#رابط-rest) · [راه‌اندازی دیتابیس](#دیتابیس-sql-server) · [طراحی](#طراحی) · [پوشش تست](#پوشش-تست)
+[پاسخ به سؤال‌های پروژه](#پرسش-و-پاسخ-پروژه) · [ساخت و اجرای تست](#ساخت-و-اجرای-تست) · [رابط REST](#رابط-rest) · [راه‌اندازی دیتابیس](#دیتابیس-sql-server) · [دموی MCP](#دموی-mcp) · [طراحی](#طراحی) · [پوشش تست](#پوشش-تست)
 
 ![دو برداشت هم‌زمان ۷۰۰ واحدی از موجودی ۱۰۰۰. یکی موفق می‌شود، دیگری رد می‌شود و مانده نهایی ۳۰۰ است.](docs/diagrams/concurrent-debit.gif)
 
@@ -246,7 +277,7 @@ mvn test
 mvn package
 ```
 
-اول ببینید که `mvn -v` نسخه ۲۱ جاوا را نشان می‌دهد. `mvn test` **۴۶ تست** از جمله تست‌های REST را بدون نیاز به Docker یا دیتابیس اجرا می‌کند. `mvn package` علاوه بر اجرای تست‌ها، فایل `target/balance-service-0.1.0-SNAPSHOT.jar` را می‌سازد.
+اول ببینید که `mvn -v` نسخه ۲۱ جاوا را نشان می‌دهد. `mvn test` **۵۲ تست** از جمله تست‌های REST و MCP را بدون نیاز به Docker یا دیتابیس اجرا می‌کند. `mvn package` علاوه بر اجرای تست‌ها، فایل `target/balance-service-0.1.0-SNAPSHOT.jar` را می‌سازد.
 
 برای استفاده از سرویس در جاوا، یک [InMemoryBalanceService](src/main/java/interview/balance/InMemoryBalanceService.java) با موجودی‌های اولیه بسازید و همان نمونه را برای درخواست‌های بعدی نگه دارید. در مثال زیر درخواست انتقال دو بار فرستاده می‌شود و در نهایت مانده A برابر ۸۰۰ و مانده B برابر ۷۰۰ است.
 
@@ -292,13 +323,23 @@ class Example {
 
 در نسخه JDBC، قفل حساب‌ها در SQL Server و به ترتیب ثابت گرفته می‌شود. ثبت درخواست و تغییر مانده‌ها در **همان تراکنش** انجام می‌شوند. اگر یکی از تغییرها شکست بخورد، هر دو بخش rollback می‌شوند. کلید یکتای شناسه تراکنش هم بین نمونه‌های مختلف سرویس مشترک است. در این پروفایل، شناسه‌ها به بزرگی و کوچکی حروف حساس‌اند، حداکثر ۱۲۸ واحد UTF-16 دارند و نباید با فاصله معمولی تمام شوند.
 
-برای اجرای هر **۵۶ تست**، Docker را روشن کنید و `mvn -Pdb-it verify` را بزنید. Testcontainers برای ۱۰ تست دیتابیس یک SQL Server جداگانه راه می‌اندازد و مجوز ایمیج SQL Server را می‌پذیرد. برای این دستور لازم نیست اول دیتابیس دمو را بسازید.
+برای اجرای هر **۶۲ تست**، Docker را روشن کنید و `mvn -Pdb-it verify` را بزنید. Testcontainers برای ۱۰ تست دیتابیس یک SQL Server جداگانه راه می‌اندازد و مجوز ایمیج SQL Server را می‌پذیرد. برای این دستور لازم نیست اول دیتابیس دمو را بسازید.
+
+### دموی MCP
+
+پروفایل `mcp` فقط یک ابزار خواندنی به نام `get_balance` را روی **`http://127.0.0.1:8080/mcp`** فعال می‌کند. این ابزار از همان سرویسی می‌خواند که REST استفاده می‌کند و برای دمو به کلید API مدل نیاز ندارد.
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=mcp"
+```
+
+آدرس بالا را به یک کلاینت محلی با پشتیبانی از Streamable HTTP بدهید یا [نمونه درخواست‌های PowerShell](#local-mcp-demo) را اجرا کنید. در اجرای تازه، برای حساب A نتیجه `{"accountId":"A","balance":"1000"}` برمی‌گردد. موجودی به‌صورت رشته ده‌دهی برمی‌گردد تا عددهای بزرگ `long` هم دقیق بمانند. برای خواندن از SQL Server، ابتدا متغیرهای دیتابیس را تنظیم کنید و در دستور اجرا به‌جای `mcp` از `db,mcp` استفاده کنید. این پروفایل برای دموی محلی با حساب‌های آزمایشی است.
 
 ### طراحی
 
 ```mermaid
 flowchart LR
-    Caller["کنترلر REST یا فراخواننده جاوا"] --> API["BalanceService"]
+    Caller["REST، MCP یا فراخواننده جاوا"] --> API["BalanceService"]
     API --> Service["InMemoryBalanceService"]
     API --> Jdbc["SqlServerBalanceService (پروفایل db)"]
     Jdbc --> Sql["جدول‌های حساب و تراکنش در SQL Server"]
@@ -365,8 +406,9 @@ flowchart TD
 | [BalanceChangeTest](src/test/java/interview/balance/BalanceChangeTest.java) | ۹ | محاسبه مانده، برداشت کل موجودی، مبلغ نامعتبر، کمبود موجودی و سرریز |
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | ۲ | رقابت دو برداشت و ادامه عملیات حساب B در حالی که قفل A گرفته شده است |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | ۱۷ | پیدا کردن حساب، اعتبارسنجی، خطا و اتمیک بودن انتقال، انتقال‌های معکوس هم‌زمان، تکرار و تعارض شناسه، و ۳۰۰ عملیات ترکیبی با شناسه‌های متفاوت |
-| [BalanceControllerTest](src/test/java/interview/balance/BalanceControllerTest.java) | ۱۸ | خواندن و نوشتن از REST، تکرار درخواست، اعتبارسنجی و قالب پاسخ خطا |
-| [SqlServerBalanceServiceIT](src/test/java/interview/balance/SqlServerBalanceServiceIT.java) | ۱۰ | فعال شدن پروفایل دیتابیس، حساب‌های نمونه، تکرار درخواست بین نمونه‌های مستقل، رقابت و rollback پس از خطای نوشتن مانده مقصد |
+| [BalanceControllerTest](src/test/java/interview/balance/BalanceControllerTest.java) | ۱۹ | خواندن و نوشتن از REST، تکرار درخواست، اعتبارسنجی، پاسخ خطا و غیرفعال بودن پیش‌فرض MCP |
+| [BalanceMcpTest](src/test/java/interview/balance/BalanceMcpTest.java) | ۵ | شروع ارتباط MCP، فهرست ابزارها، خواندن دقیق موجودی و خطای حساب ناشناخته |
+| [SqlServerBalanceServiceIT](src/test/java/interview/balance/SqlServerBalanceServiceIT.java) | ۱۰ | خواندن از REST و MCP روی SQL Server، حساب‌های نمونه، تکرار درخواست بین نمونه‌های مستقل، رقابت و rollback پس از خطای نوشتن مانده مقصد |
 
 در تست‌های هم‌زمان، نخ‌ها با `CountDownLatch` از یک نقطه آماده شروع می‌شوند. تست با `Future.get` تا مهلت مشخصی منتظر نتیجه می‌ماند و بعد مانده‌ها را می‌خواند. در یکی از تست‌ها، عمداً قفل A را نگه می‌داریم تا ببینیم آیا واریز به B پیش از آزاد شدن آن تمام می‌شود. GIFها چند ترتیب ممکن را نشان می‌دهند و نتیجه واقعی را JUnit بررسی می‌کند.
 
@@ -398,6 +440,7 @@ flowchart TD
 | --- | --- | --- |
 | **REST** | ارزیاب می‌تواند با یک ابزار HTTP، خود سرویس و رفتار درخواست تکراری را امتحان کند. | اعتبارسنجی ورودی، نگاشت خطا و تست قرارداد HTTP هم لازم می‌شوند. |
 | **SQL Server و Flyway** | با SQL Server مانده‌ها و سابقه تراکنش بعد از راه‌اندازی دوباره برنامه باقی می‌مانند و بین نمونه‌های سرویس مشترک‌اند. Flyway ساخت همان جدول‌ها را در یک دیتابیس خالی تکرارپذیر می‌کند. | اتصال، قفل‌های دیتابیس، migration و رشد سابقه نیاز به مدیریت دارند. |
-| **Docker Compose و Testcontainers** | Compose بالا آوردن SQL Server محلی را ساده می‌کند. Testcontainers هم برای تست SQL و رفتار واقعی تراکنش، یک SQL Server جداگانه می‌سازد. | مجموعه تست دیتابیس به Docker و دریافت ایمیج در اولین اجرا نیاز دارد. ۴۶ تست پیش‌فرض بدون آن اجرا می‌شوند. |
+| **MCP** | یک کلاینت محلی می‌تواند با یک ابزار، موجودی را از همان سرویس بخواند. | یک رابط ارتباطی و وابستگی اضافه دارد. مسیر تا زمان فعال‌کردن پروفایل `mcp` خاموش است. |
+| **Docker Compose و Testcontainers** | Compose بالا آوردن SQL Server محلی را ساده می‌کند. Testcontainers هم برای تست SQL و رفتار واقعی تراکنش، یک SQL Server جداگانه می‌سازد. | مجموعه تست دیتابیس به Docker و دریافت ایمیج در اولین اجرا نیاز دارد. ۵۲ تست پیش‌فرض بدون آن اجرا می‌شوند. |
 
-**چه بخش‌هایی انجام شدند، چه چیزهایی باقی مانده و با زمان بیشتر چطور ادامه می‌دادید؟** عملیات اصلی، REST، هر دو روش ذخیره‌سازی و تست‌های رقابت و خطا پیاده شده‌اند. Redis، Kafka، احراز هویت و بنچمارک در محدوده این نسخه نیستند. در ادامه ابتدا برای خطاهای گذرای دیتابیس سیاست retry تعریف می‌کردم، بعد کارایی یک حساب پرترافیک را با بار پخش‌شده بین چند حساب مقایسه می‌کردم. محدودیت‌های نگهداری سابقه و محل انتظار درخواست‌ها در [ملاحظات طراحی](#ملاحظات-طراحی) آمده‌اند.
+**چه بخش‌هایی انجام شدند، چه چیزهایی باقی مانده و با زمان بیشتر چطور ادامه می‌دادید؟** عملیات اصلی، REST، هر دو روش ذخیره‌سازی، ابزار خواندنی MCP و تست‌های رقابت و خطا پیاده شده‌اند. Redis، Kafka، احراز هویت و بنچمارک در محدوده این نسخه نیستند. در ادامه ابتدا برای خطاهای گذرای دیتابیس سیاست retry تعریف می‌کردم، بعد کارایی یک حساب پرترافیک را با بار پخش‌شده بین چند حساب مقایسه می‌کردم. محدودیت‌های نگهداری سابقه و محل انتظار درخواست‌ها در [ملاحظات طراحی](#ملاحظات-طراحی) آمده‌اند.

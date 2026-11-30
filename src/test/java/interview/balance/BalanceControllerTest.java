@@ -31,6 +31,16 @@ class BalanceControllerTest {
     private MockMvc mockMvc;
 
     @Test
+    void mcpEndpointIsUnavailableInTheDefaultProfile() throws Exception {
+        mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                        .content("""
+                                {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void returnsBalanceForKnownAccount() throws Exception {
         expectBalance("A", 1000L);
     }
