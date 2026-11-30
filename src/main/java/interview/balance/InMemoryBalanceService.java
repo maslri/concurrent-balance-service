@@ -5,6 +5,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import interview.balance.exception.AccountNotFoundException;
+import interview.balance.exception.SameAccountTransferException;
+import interview.balance.exception.TransactionConflictException;
+
 public final class InMemoryBalanceService implements BalanceService {
 
     private final Map<String, Account> accounts;
@@ -62,7 +66,8 @@ public final class InMemoryBalanceService implements BalanceService {
         TransactionRequest request = new TransactionRequest(Operation.TRANSFER, sourceAccountId, destinationAccountId, amount);
 
         if (source == destination) {
-            throw new IllegalArgumentException("Source and destination must differ");
+            // throw new IllegalArgumentException("Source and destination must differ");
+            throw new SameAccountTransferException();
         }
 
         boolean sourceFirst = sourceAccountId.compareTo(destinationAccountId) < 0;
@@ -78,7 +83,8 @@ public final class InMemoryBalanceService implements BalanceService {
         requireId(accountId, "Account ID");
         Account account = accounts.get(accountId);
         if (account == null) {
-            throw new IllegalArgumentException("Unknown account: " + accountId);
+            // throw new IllegalArgumentException("Unknown account: " + accountId);
+            throw new AccountNotFoundException(accountId);
         }
         return account;
     }
@@ -94,8 +100,8 @@ public final class InMemoryBalanceService implements BalanceService {
         completedTransactions.compute(transactionId, (id, previous) -> {
             if (previous != null) {
                 if (!previous.equals(request)) {
-                    throw new IllegalArgumentException(
-                            "Transaction ID already used for a different request: " + id);
+                    // throw new IllegalArgumentException("Transaction ID already used for a different request: " + id);
+                    throw new TransactionConflictException(transactionId);
                 }
                 return previous;
             }
