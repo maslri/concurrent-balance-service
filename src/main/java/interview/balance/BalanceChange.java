@@ -3,12 +3,12 @@ package interview.balance;
 import interview.balance.exception.BalanceOverflowException;
 import interview.balance.exception.InsufficientFundsException;
 
-final class BalanceChange {
+public final class BalanceChange {
 
     private BalanceChange() {
     }
 
-    static long credit(long balance, long amount) {
+    public static long credit(long balance, long amount) {
         requirePositiveAmount(amount);
         // return Math.addExact(balance, amount);
         try {
@@ -18,7 +18,7 @@ final class BalanceChange {
         }
     }
 
-    static long debit(long balance, long amount) {
+    public static long debit(long balance, long amount) {
         requirePositiveAmount(amount);
         if (amount > balance) {
             // throw new IllegalStateException("Insufficient balance");

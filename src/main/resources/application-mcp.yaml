@@ -1,0 +1,19 @@
+server:
+  address: 127.0.0.1
+spring:
+  ai:
+    mcp:
+      server:
+        enabled: true
+        protocol: STATELESS
+        stateless:
+          mcp-endpoint: /mcp
+        name: concurrent-balance-service
+        version: 0.1.0
+        instructions: >-
+          Use local demo accounts to read balances, add or withdraw funds, and transfer between accounts.
+          Use a new transaction ID for each new operation and keep it when retrying.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false

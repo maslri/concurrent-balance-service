@@ -1,5 +1,6 @@
 {
-  "capturedAt": "2026-12-01T05:06:27.476Z",
+  "sourceRef": null,
+  "capturedAt": "2026-12-01T12:40:15.879Z",
   "javaVersions": [
     "21.0.2"
   ],
@@ -15,7 +16,7 @@
           "method": "onlyOneOfTwoConcurrentDebitsSucceeds",
           "variant": null,
           "status": "passed",
-          "milliseconds": 114,
+          "milliseconds": 123,
           "line": 20
         },
         {
@@ -23,7 +24,7 @@
           "method": "creditToAnotherAccountCompletesWhileFirstAccountIsLocked",
           "variant": null,
           "status": "passed",
-          "milliseconds": 16,
+          "milliseconds": 14,
           "line": 56
         }
       ]
@@ -39,7 +40,7 @@
           "method": "creditAddsToBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 0,
+          "milliseconds": 1,
           "line": 12
         },
         {
@@ -47,7 +48,7 @@
           "method": "debitRejectsInsufficientBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 5,
+          "milliseconds": 7,
           "line": 39
         },
         {
@@ -55,7 +56,7 @@
           "method": "debitSubtractsFromBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 3,
+          "milliseconds": 2,
           "line": 17
         },
         {
@@ -63,7 +64,7 @@
           "method": "creditRejectsOverflow",
           "variant": null,
           "status": "passed",
-          "milliseconds": 3,
+          "milliseconds": 4,
           "line": 44
         },
         {
@@ -71,7 +72,7 @@
           "method": "debitRejectsNonPositiveAmounts",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 25,
+          "milliseconds": 16,
           "line": 34
         },
         {
@@ -79,7 +80,7 @@
           "method": "debitRejectsNonPositiveAmounts",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 4,
+          "milliseconds": 1,
           "line": 34
         },
         {
@@ -87,7 +88,7 @@
           "method": "creditRejectsNonPositiveAmounts",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 5,
+          "milliseconds": 2,
           "line": 28
         },
         {
@@ -95,7 +96,7 @@
           "method": "creditRejectsNonPositiveAmounts",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 3,
+          "milliseconds": 2,
           "line": 28
         },
         {
@@ -103,7 +104,7 @@
           "method": "debitCanLeaveZeroBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 0,
+          "milliseconds": 3,
           "line": 22
         }
       ]
@@ -119,7 +120,7 @@
           "method": "transferLeavesBothBalancesUnchangedWhenSourceHasInsufficientFunds",
           "variant": null,
           "status": "passed",
-          "milliseconds": 7,
+          "milliseconds": 1,
           "line": 289
         },
         {
@@ -127,7 +128,7 @@
           "method": "concurrentOperationsWithDistinctIdsPreserveAllBalanceChanges",
           "variant": null,
           "status": "passed",
-          "milliseconds": 76,
+          "milliseconds": 10,
           "line": 302
         },
         {
@@ -135,7 +136,7 @@
           "method": "concurrentRetriesWithSameTransactionIdCreditOnlyOnce",
           "variant": null,
           "status": "passed",
-          "milliseconds": 46,
+          "milliseconds": 8,
           "line": 132
         },
         {
@@ -143,7 +144,7 @@
           "method": "transferRejectsNonPositiveAmount",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 16,
+          "milliseconds": 1,
           "line": 266
         },
         {
@@ -151,7 +152,7 @@
           "method": "transferRejectsNonPositiveAmount",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 10,
+          "milliseconds": 2,
           "line": 266
         },
         {
@@ -159,7 +160,7 @@
           "method": "operationsUpdateOnlyTheSpecifiedAccount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 3,
+          "milliseconds": 0,
           "line": 24
         },
         {
@@ -167,7 +168,7 @@
           "method": "rejectsAnUnknownAccount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 7,
+          "milliseconds": 1,
           "line": 39
         },
         {
@@ -175,7 +176,7 @@
           "method": "oppositeTransfersCompleteAndPreserveBalances",
           "variant": null,
           "status": "passed",
-          "milliseconds": 31,
+          "milliseconds": 6,
           "line": 73
         },
         {
@@ -183,7 +184,7 @@
           "method": "transferRejectsSameSourceAndDestination",
           "variant": null,
           "status": "passed",
-          "milliseconds": 4,
+          "milliseconds": 2,
           "line": 279
         },
         {
@@ -191,7 +192,7 @@
           "method": "rejectsSameTransactionIdWithDifferentAmount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 6,
+          "milliseconds": 1,
           "line": 168
         },
         {
@@ -199,7 +200,7 @@
           "method": "concurrentRetriesWithSameTransactionIdDebitOnlyOnce",
           "variant": null,
           "status": "passed",
-          "milliseconds": 38,
+          "milliseconds": 4,
           "line": 242
         },
         {
@@ -207,7 +208,7 @@
           "method": "transferMovesMoneyInTheRequestedDirection",
           "variant": null,
           "status": "passed",
-          "milliseconds": 4,
+          "milliseconds": 1,
           "line": 48
         },
         {
@@ -215,7 +216,7 @@
           "method": "transferLeavesBothBalancesUnchangedWhenDestinationOverflows",
           "variant": null,
           "status": "passed",
-          "milliseconds": 4,
+          "milliseconds": 1,
           "line": 60
         },
         {
@@ -223,7 +224,7 @@
           "method": "retryingSuccessfulCreditWithSameTransactionIdDoesNotCreditAgain",
           "variant": null,
           "status": "passed",
-          "milliseconds": 4,
+          "milliseconds": 0,
           "line": 119
         },
         {
@@ -231,7 +232,7 @@
           "method": "concurrentRetriesWithSameTransactionIdTransferOnlyOnce",
           "variant": null,
           "status": "passed",
-          "milliseconds": 19,
+          "milliseconds": 3,
           "line": 251
         },
         {
@@ -239,7 +240,7 @@
           "method": "failedDebitCanBeRetriedAndSuccessfulDebitAppliesOnlyOnce",
           "variant": null,
           "status": "passed",
-          "milliseconds": 2,
+          "milliseconds": 1,
           "line": 182
         },
         {
@@ -263,7 +264,7 @@
           "method": "insufficientFundsLeaveBothTransferBalancesUnchanged",
           "variant": null,
           "status": "passed",
-          "milliseconds": 1355,
+          "milliseconds": 1619,
           "line": 125
         },
         {
@@ -271,7 +272,7 @@
           "method": "mcpEndpointIsUnavailableInTheDefaultProfile",
           "variant": null,
           "status": "passed",
-          "milliseconds": 23,
+          "milliseconds": 29,
           "line": 34
         },
         {
@@ -279,7 +280,7 @@
           "method": "identifiesTheInvalidTransferAmount",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 102,
+          "milliseconds": 109,
           "line": 150
         },
         {
@@ -287,7 +288,7 @@
           "method": "identifiesTheInvalidTransferAmount",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 31,
+          "milliseconds": 100,
           "line": 150
         },
         {
@@ -295,7 +296,7 @@
           "method": "rejectsTransfersToTheSameAccount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 58,
+          "milliseconds": 44,
           "line": 142
         },
         {
@@ -303,7 +304,7 @@
           "method": "debitsOnlyOnceWhenRetriedAfterBalanceDropsBelowAmount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 37,
+          "milliseconds": 42,
           "line": 66
         },
         {
@@ -311,7 +312,7 @@
           "method": "returnsBalanceForKnownAccount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 5,
+          "milliseconds": 12,
           "line": 44
         },
         {
@@ -319,7 +320,7 @@
           "method": "transfersOnlyOnceWhenTheSameRequestIsRetried",
           "variant": null,
           "status": "passed",
-          "milliseconds": 39,
+          "milliseconds": 34,
           "line": 77
         },
         {
@@ -327,7 +328,7 @@
           "method": "rejectsUnreadableRequestBodies",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 13,
+          "milliseconds": 27,
           "line": 173
         },
         {
@@ -335,7 +336,7 @@
           "method": "rejectsUnreadableRequestBodies",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 21,
+          "milliseconds": 20,
           "line": 173
         },
         {
@@ -343,7 +344,7 @@
           "method": "rejectsUnreadableRequestBodies",
           "variant": 3,
           "status": "passed",
-          "milliseconds": 18,
+          "milliseconds": 15,
           "line": 173
         },
         {
@@ -351,7 +352,7 @@
           "method": "insufficientFundsLeaveDebitIdAvailableForRetry",
           "variant": null,
           "status": "passed",
-          "milliseconds": 26,
+          "milliseconds": 27,
           "line": 112
         },
         {
@@ -359,7 +360,7 @@
           "method": "returnsNotFoundForUnknownAccount",
           "variant": null,
           "status": "passed",
-          "milliseconds": 33,
+          "milliseconds": 12,
           "line": 49
         },
         {
@@ -367,7 +368,7 @@
           "method": "rejectsTransferWhenEitherAccountIsUnknown",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 52,
+          "milliseconds": 27,
           "line": 104
         },
         {
@@ -375,7 +376,7 @@
           "method": "rejectsTransferWhenEitherAccountIsUnknown",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 36,
+          "milliseconds": 40,
           "line": 104
         },
         {
@@ -383,7 +384,7 @@
           "method": "creditsOnlyOnceWhenTheSameRequestIsRetried",
           "variant": null,
           "status": "passed",
-          "milliseconds": 62,
+          "milliseconds": 21,
           "line": 55
         },
         {
@@ -391,7 +392,7 @@
           "method": "transactionConflictKeepsTheOriginalRequestAndBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 30,
+          "milliseconds": 34,
           "line": 87
         },
         {
@@ -399,7 +400,7 @@
           "method": "reportsMissingAmountAndBlankTransactionId",
           "variant": null,
           "status": "passed",
-          "milliseconds": 20,
+          "milliseconds": 31,
           "line": 158
         },
         {
@@ -407,7 +408,7 @@
           "method": "destinationOverflowLeavesBothTransferBalancesUnchanged",
           "variant": null,
           "status": "passed",
-          "milliseconds": 29,
+          "milliseconds": 31,
           "line": 132
         }
       ]
@@ -415,7 +416,7 @@
     {
       "suite": "SqlServerBalanceServiceIT",
       "section": "database",
-      "source": "src/test/java/interview/balance/SqlServerBalanceServiceIT.java",
+      "source": "src/test/java/interview/balance/DatabaseBalanceServiceTests.java",
       "runner": "failsafe",
       "cases": [
         {
@@ -423,88 +424,88 @@
           "method": "balancesAndRetryHistorySurviveRecreatingTheService",
           "variant": null,
           "status": "passed",
-          "milliseconds": 1961,
-          "line": 138
+          "milliseconds": 1234,
+          "line": 153
+        },
+        {
+          "id": "concurrentMcpTransferRetriesApplyOnceOnDatabase",
+          "method": "concurrentMcpTransferRetriesApplyOnceOnDatabase",
+          "variant": null,
+          "status": "passed",
+          "milliseconds": 404,
+          "line": 108
         },
         {
           "id": "disjointAccountsCannotBothClaimTheSameTransactionId",
           "method": "disjointAccountsCannotBothClaimTheSameTransactionId",
           "variant": null,
           "status": "passed",
-          "milliseconds": 208,
-          "line": 165
+          "milliseconds": 100,
+          "line": 180
         },
         {
           "id": "failureOnTheSecondUpdateRollsBackTheFirstUpdateAndTheTransactionRecord",
           "method": "failureOnTheSecondUpdateRollsBackTheFirstUpdateAndTheTransactionRecord",
           "variant": null,
           "status": "passed",
-          "milliseconds": 216,
-          "line": 223
+          "milliseconds": 133,
+          "line": 238
         },
         {
           "id": "competingTransfersInOppositeDirectionsComplete",
           "method": "competingTransfersInOppositeDirectionsComplete",
           "variant": null,
           "status": "passed",
-          "milliseconds": 145,
-          "line": 189
-        },
-        {
-          "id": "concurrentMcpTransferRetriesApplyOnceOnSqlServer",
-          "method": "concurrentMcpTransferRetriesApplyOnceOnSqlServer",
-          "variant": null,
-          "status": "passed",
-          "milliseconds": 1213,
-          "line": 95
+          "milliseconds": 118,
+          "line": 204
         },
         {
           "id": "aFailedDebitDoesNotReserveItsId",
           "method": "aFailedDebitDoesNotReserveItsId",
           "variant": null,
           "status": "passed",
-          "milliseconds": 243,
-          "line": 205
+          "milliseconds": 100,
+          "line": 220
         },
         {
           "id": "demoSeedAddsMissingAccountsAndPreservesExistingBalances",
           "method": "demoSeedAddsMissingAccountsAndPreservesExistingBalances",
           "variant": null,
           "status": "passed",
-          "milliseconds": 302,
-          "line": 125
+          "milliseconds": 1881,
+          "line": 138
         },
         {
           "id": "twoInstancesApplyConcurrentRetriesOnce",
           "method": "twoInstancesApplyConcurrentRetriesOnce",
           "variant": null,
           "status": "passed",
-          "milliseconds": 256,
-          "line": 150
+          "milliseconds": 306,
+          "line": 165
         },
         {
           "id": "competingDebitsCannotBothSpendTheSameBalance",
           "method": "competingDebitsCannotBothSpendTheSameBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 194,
-          "line": 178
+          "milliseconds": 56,
+          "line": 193
         },
         {
           "id": "restAndMcpReadTheDatabaseBalance",
           "method": "restAndMcpReadTheDatabaseBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 270,
-          "line": 83
+          "milliseconds": 95,
+          "line": 96
         },
         {
           "id": "overflowLeavesBothBalancesAndTheTransactionHistoryIntact",
           "method": "overflowLeavesBothBalancesAndTheTransactionHistoryIntact",
           "variant": null,
           "status": "passed",
-          "milliseconds": 188,
-          "line": 214
+          "milliseconds": 84,
+          "line": 229
         }
       ]
     },
@@ -519,7 +520,7 @@
           "method": "listsAllFourToolsAndDistinguishesReadsFromWrites",
           "variant": null,
           "status": "passed",
-          "milliseconds": 110,
+          "milliseconds": 137,
           "line": 46
         },
         {
@@ -527,7 +528,7 @@
           "method": "rejectsInvalidAmountsInsteadOfRoundingOrOverflowing",
           "variant": 1,
           "status": "passed",
-          "milliseconds": 45,
+          "milliseconds": 54,
           "line": 152
         },
         {
@@ -535,7 +536,7 @@
           "method": "rejectsInvalidAmountsInsteadOfRoundingOrOverflowing",
           "variant": 2,
           "status": "passed",
-          "milliseconds": 12,
+          "milliseconds": 8,
           "line": 152
         },
         {
@@ -543,7 +544,7 @@
           "method": "rejectsInvalidAmountsInsteadOfRoundingOrOverflowing",
           "variant": 3,
           "status": "passed",
-          "milliseconds": 13,
+          "milliseconds": 8,
           "line": 152
         },
         {
@@ -551,7 +552,7 @@
           "method": "rejectsInvalidAmountsInsteadOfRoundingOrOverflowing",
           "variant": 4,
           "status": "passed",
-          "milliseconds": 8,
+          "milliseconds": 9,
           "line": 152
         },
         {
@@ -559,7 +560,7 @@
           "method": "rejectsInvalidAmountsInsteadOfRoundingOrOverflowing",
           "variant": 5,
           "status": "passed",
-          "milliseconds": 9,
+          "milliseconds": 8,
           "line": 152
         },
         {
@@ -567,7 +568,7 @@
           "method": "restSeesMcpWritesAndMcpPreservesTheExactLongBalance",
           "variant": null,
           "status": "passed",
-          "milliseconds": 19,
+          "milliseconds": 17,
           "line": 74
         },
         {
@@ -575,7 +576,7 @@
           "method": "transferRetryDoesNotMoveFundsAgain",
           "variant": null,
           "status": "passed",
-          "milliseconds": 32,
+          "milliseconds": 26,
           "line": 121
         },
         {
@@ -583,7 +584,7 @@
           "method": "debitRetrySucceedsEvenWhenTheRemainingBalanceIsTooLow",
           "variant": null,
           "status": "passed",
-          "milliseconds": 29,
+          "milliseconds": 22,
           "line": 112
         },
         {
@@ -591,7 +592,7 @@
           "method": "reportsAnUnknownAccountAsAToolError",
           "variant": null,
           "status": "passed",
-          "milliseconds": 14,
+          "milliseconds": 12,
           "line": 88
         },
         {
@@ -599,7 +600,7 @@
           "method": "rejectsTransferWithoutEnoughFundsAndLeavesBothBalancesUnchanged",
           "variant": null,
           "status": "passed",
-          "milliseconds": 10,
+          "milliseconds": 11,
           "line": 142
         },
         {
@@ -607,7 +608,7 @@
           "method": "returnsTheBalanceOnRepeatedReads",
           "variant": null,
           "status": "passed",
-          "milliseconds": 9,
+          "milliseconds": 7,
           "line": 62
         },
         {
@@ -615,7 +616,7 @@
           "method": "creditAppliesOnlyOnceAcrossMcpAndRestRetries",
           "variant": null,
           "status": "passed",
-          "milliseconds": 20,
+          "milliseconds": 18,
           "line": 96
         },
         {
@@ -623,7 +624,7 @@
           "method": "initializesOverHttp",
           "variant": null,
           "status": "passed",
-          "milliseconds": 93,
+          "milliseconds": 67,
           "line": 33
         },
         {
@@ -631,7 +632,7 @@
           "method": "rejectsChangingTheAmountOrOperationOfASuccessfulTransaction",
           "variant": null,
           "status": "passed",
-          "milliseconds": 46,
+          "milliseconds": 17,
           "line": 133
         }
       ]

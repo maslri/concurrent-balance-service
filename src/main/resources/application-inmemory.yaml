@@ -1,0 +1,5 @@
+balance:
+  inmemory:
+    accounts:
+      "[A]": 1000
+      "[B]": 500

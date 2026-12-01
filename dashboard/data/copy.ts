@@ -6,6 +6,7 @@ export type Status = "passed" | "failed" | "skipped";
 export const copy = {
   en: {
     dashboard: "Test dashboard",
+    guide: "Project guide",
     control: "Balance Service",
     project: "Concurrent Balance Service",
     suites: "Test suites",
@@ -55,6 +56,7 @@ export const copy = {
   },
   fa: {
     dashboard: "داشبورد تست",
+    guide: "راهنمای پروژه",
     control: "سرویس موجودی",
     project: "سرویس هم‌زمان موجودی حساب",
     suites: "مجموعه‌های تست",

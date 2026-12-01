@@ -7,7 +7,7 @@ const reports = [
   ["surefire", "BalanceChangeTest", "core"],
   ["surefire", "InMemoryBalanceServiceTest", "core"],
   ["surefire", "BalanceControllerTest", "core"],
-  ["failsafe", "SqlServerBalanceServiceIT", "database"],
+  ["failsafe", "SqlServerBalanceServiceIT", "database", "DatabaseBalanceServiceTests"],
   ["surefire", "BalanceMcpTest", "mcp"],
 ];
 const parser = new XMLParser({
@@ -24,9 +24,9 @@ for (const runner of ["surefire", "failsafe"]) {
   if (extra.length) throw new Error(`Assign these suites to a dashboard section first: ${extra.join(", ")}`);
 }
 
-const suites = await Promise.all(reports.map(async ([runner, suite, section]) => {
+const suites = await Promise.all(reports.map(async ([runner, suite, section, sourceSuite = suite]) => {
   const report = new URL(`target/${runner}-reports/TEST-interview.balance.${suite}.xml`, root);
-  const source = `src/test/java/interview/balance/${suite}.java`;
+  const source = `src/test/java/interview/balance/${sourceSuite}.java`;
   const [xml, java, info] = await Promise.all([readFile(report, "utf8"), readFile(new URL(source, root), "utf8"), stat(report)]);
   const document = parser.parse(xml).testsuite;
   const javaLines = java.split(/\r?\n/);
@@ -53,6 +53,7 @@ const suites = await Promise.all(reports.map(async ([runner, suite, section]) =>
 
 // Keep only portable JUnit fields. Raw stdout, properties and stack traces can contain local paths or secrets.
 const run = {
+  sourceRef: process.env.DASHBOARD_SOURCE_REF || null,
   capturedAt: suites.map(({ reportedAt }) => reportedAt).sort().at(-1),
   javaVersions: [...new Set(suites.map(({ javaVersion }) => javaVersion).filter(Boolean))],
   suites: suites.map(({ suite, section, source, runner, cases }) => ({ suite, section, source, runner, cases })),

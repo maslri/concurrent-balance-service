@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, ArrowUpRight, Braces, Check, ChevronDown, ChevronLeft, ChevronRight,
+  Activity, ArrowUpRight, BookOpen, Braces, Check, ChevronDown, ChevronLeft, ChevronRight,
   CircleCheck, CircleX, Clipboard, Clock3, Database, FlaskConical, GitBranch,
   Languages, Layers, ListChecks, Minus, Search, Terminal, X,
 } from "lucide-react";
@@ -132,9 +132,14 @@ export function Dashboard({ locale }: { locale: Locale }) {
             <ChevronRight className="directional" size={14} aria-hidden="true" />
             <strong>{labels.dashboard}</strong>
           </div>
-          <a className="language" href={`${basePath}/${persian ? "en" : "fa"}/`} hrefLang={persian ? "en" : "fa"}>
-            <Languages size={17} aria-hidden="true" /><span lang={persian ? "en" : "fa"}>{labels.switchLanguage}</span>
-          </a>
+          <div className="topbar-actions">
+            <a className="language" href={`${basePath}/${locale}/guide/`}>
+              <BookOpen size={16} aria-hidden="true" />{labels.guide}
+            </a>
+            <a className="language" href={`${basePath}/${persian ? "en" : "fa"}/`} hrefLang={persian ? "en" : "fa"}>
+              <Languages size={17} aria-hidden="true" /><span lang={persian ? "en" : "fa"}>{labels.switchLanguage}</span>
+            </a>
+          </div>
         </header>
 
         <main className="content">
@@ -266,7 +271,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
             </div>
             <p className="output-note">{labels.outputNote}</p>
             <pre dir="ltr"><code>{output}</code></pre>
-            <a className="source-link" href={`${repo}/blob/main/${selected.source}${selected.line ? `#L${selected.line}` : ""}`}
+            <a className="source-link" href={`${repo}/blob/${report.sourceRef ?? "main"}/${selected.source}${selected.line ? `#L${selected.line}` : ""}`}
               target="_blank" rel="noreferrer">{labels.source}<ArrowUpRight size={15} aria-hidden="true" /></a>
           </div>
         </>}

@@ -1,0 +1,21 @@
+server:
+  port: 9090
+
+spring:
+  profiles:
+    default: inmemory
+    group:
+      mcp: inmemory
+  ai:
+    mcp:
+      server:
+        enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!db"
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration

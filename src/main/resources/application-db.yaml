@@ -1,0 +1,20 @@
+spring:
+  config:
+    import: "optional:file:./.env[.properties]"
+  datasource:
+    url: "${BALANCE_DB_URL:jdbc:sqlserver://127.0.0.1:14333;databaseName=balance_service;encrypt=true;trustServerCertificate=true}"
+    username: "${BALANCE_DB_USER:sa}"
+    password: "${BALANCE_DB_PASSWORD:}"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: dbo
+  flyway:
+    locations: classpath:db/migration/sqlserver
+    default-schema: dbo
+
+balance:
+  db:
+    seed-demo: "${BALANCE_DB_SEED_DEMO:false}"

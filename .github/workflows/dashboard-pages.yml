@@ -45,6 +45,8 @@ jobs:
           npm run typecheck
           test -f out/en/index.html
           test -f out/fa/index.html
+          test -f out/en/guide/index.html
+          test -f out/fa/guide/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dashboard/out
