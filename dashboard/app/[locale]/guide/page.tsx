@@ -18,7 +18,7 @@ export default async function ProjectGuide({ params }: Props) {
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar guide-topbar">
         <div className="breadcrumbs">
           <Activity size={18} aria-hidden="true" />
           <span>{labels.project}</span>
@@ -50,7 +50,7 @@ export default async function ProjectGuide({ params }: Props) {
                   {notes.map((note, index) => (
                     <div className="guide-step" key={note}>
                       <p>{note}</p>
-                      {blocks[index] && <pre dir="ltr" tabIndex={0}><code>{blocks[index]}</code></pre>}
+                      {blocks[index] && <pre dir="ltr"><code>{blocks[index]}</code></pre>}
                     </div>
                   ))}
                 </section>

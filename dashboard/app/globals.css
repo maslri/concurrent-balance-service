@@ -57,11 +57,14 @@ html[lang="en"] .navigation p { text-transform: uppercase; letter-spacing: .11em
 .content { max-inline-size: 1440px; margin-inline: auto; padding: 30px clamp(20px, 3.2vw, 46px) 25px; }
 .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
 
-.guide-content { max-inline-size: 1150px; padding-block-end: 48px; }
+.guide-topbar { flex-wrap: wrap; padding-block: 8px; overflow-wrap: anywhere; }
+.guide-topbar .language { white-space: normal; }
+.guide-content { max-inline-size: 70rem; overflow-wrap: anywhere; }
 .guide-intro { padding: clamp(20px, 4vw, 36px); margin-block-end: 20px; border-radius: 20px; background: #26174e; color: white; }
 .guide-intro svg { color: #c0a3ff; }
 .guide-intro h1 { margin: 8px 0; font-size: clamp(29px, 5vw, 48px); line-height: 1.15; }
 .guide-intro p { margin: 0; color: #ded3f4; line-height: 1.65; }
+.guide-intro p, .guide-card p { max-inline-size: 65ch; text-wrap: pretty; }
 .guide-layout { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); align-items: start; gap: 18px; }
 .guide-index, .guide-card { background: var(--white); border: 1px solid var(--line); border-radius: 13px; }
 .guide-index { position: sticky; inset-block-start: 18px; display: grid; gap: 8px; padding: 17px; }
@@ -72,11 +75,11 @@ html[lang="en"] .navigation p { text-transform: uppercase; letter-spacing: .11em
 .guide-card h2 { margin: 0 0 12px; font-size: 21px; }
 .guide-card p { margin: 0 0 8px; color: var(--muted); line-height: 1.7; }
 .guide-step + .guide-step { margin-block-start: 15px; }
-.guide-card pre { margin: 0; padding: 12px; border-radius: 9px; color: #433168; background: #f5f2fb; overflow-x: auto; text-align: left; font-size: 12px; line-height: 1.6; }
+.guide-card pre { margin: 0; padding: 12px; border-radius: 9px; color: #433168; background: #f5f2fb; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font-size: .8125rem; line-height: 1.6; }
 
 @media (max-width: 760px) {
   .guide-layout { grid-template-columns: minmax(0, 1fr); }
-  .guide-index { position: static; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .guide-index { position: static; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
   .guide-index strong { grid-column: 1 / -1; }
   .topbar-actions .language { font-size: 11px; }
 }
