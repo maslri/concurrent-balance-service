@@ -2,18 +2,20 @@
 
 [English](#english) · [فارسی](#فارسی)
 
+<div lang="en" dir="ltr" align="left">
+
 ## English
 
 This Java 21 service handles balance checks, credits, withdrawals, and transfers through Java, REST, or an optional MCP profile. It runs in memory by default and has a SQL Server mode for keeping balances and transaction history across restarts. In the first test below, two requests each try to withdraw 700 from an account that holds 1,000. One succeeds, the other is declined, and the account ends at 300.
 
 | What happens? | What the service does |
-| --- | --- |
+| :---: | :---: |
 | Two requests try to spend the same funds | Each checks the balance when it gets the account lock. The later request sees whatever funds are left. |
 | A transfer fails a check or would overflow the destination balance | Both accounts keep their existing balances. |
 | A caller retries a successful request with the same details | The call succeeds and leaves the balances as they are. |
 | A caller reuses a successful transaction ID with different details | The service reports a conflict. |
 
-[Challenge questions](#challenge-questions) · [Build and run tests](#build-and-run-tests) · [REST API](#rest-api) · [SQL Server setup](#sql-server-setup) · [Local MCP demo](#local-mcp-demo) · [Design](#design) · [Test coverage](#test-coverage)
+[Challenge questions](#challenge-questions) · [Build and run tests](#build-and-run-tests) · [REST API](#rest-api) · [SQL Server setup](#sql-server-setup) · [Local MCP demo](#local-mcp-demo) · [Design](#design) · [Test coverage](#test-coverage) · [Test dashboard](dashboard/README.md)
 
 ![Concurrent debit test walkthrough: two requests withdraw 700 from an account with 1,000. One succeeds, one is rejected, and the final balance is 300.](docs/diagrams/concurrent-debit.gif)
 
@@ -59,7 +61,7 @@ class Example {
 Start the memory demo locally with `mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"`. It opens accounts A and B with balances 1,000 and 500. For example, `curl http://127.0.0.1:8080/api/v1/accounts/A/balance` returns the balance of A. The demo has no authentication and is intended for local use.
 
 | Method and path | Request fields | Success |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | `GET /api/v1/accounts/{accountId}/balance` | Account ID in the path | `200` with balance JSON |
 | `POST /api/v1/accounts/{accountId}/credits` | `amount`, `transactionId` | `204` |
 | `POST /api/v1/accounts/{accountId}/debits` | `amount`, `transactionId` | `204` |
@@ -114,7 +116,7 @@ To run all **73 tests**, start Docker and run `mvn -Pdb-it verify`. Testcontaine
 The `mcp` profile lets a local client read and update demo balances at **`http://127.0.0.1:8080/mcp`** over Streamable HTTP. It uses the same `BalanceService` as REST and needs no model API key. The endpoint is disabled by default.
 
 | Tool | Required arguments |
-| --- | --- |
+| :---: | :---: |
 | `get_balance` | `accountId` |
 | `credit` | `accountId`, `amount`, `transactionId` |
 | `debit` | `accountId`, `amount`, `transactionId` |
@@ -193,7 +195,7 @@ flowchart LR
 ```
 
 | Component | Responsibility |
-| --- | --- |
+| :---: | :---: |
 | `InMemoryBalanceService` | Validates IDs, routes calls to accounts, orders transfer locks, and coordinates retries. Initial accounts are supplied to its constructor and the account registry is fixed afterward. |
 | `Account` | Owns one mutable balance and one `ReentrantLock`. Reads, checks, and writes for the same account use that lock. |
 | `BalanceChange` | Calculates a candidate balance, rejects nonpositive amounts and insufficient funds, and uses `Math.addExact` to detect overflow. |
@@ -223,7 +225,7 @@ flowchart TD
 Suppose a credit goes through but the caller never receives the reply. The caller can send the same request again with the same ID. `ConcurrentHashMap.compute` makes concurrent callers with that ID take turns checking the record. The service saves the operation type, account IDs, and amount after success, so it can tell a genuine retry from an ID reused for another operation.
 
 | State of the transaction ID | Behavior |
-| --- | --- |
+| :---: | :---: |
 | New ID | Run the operation and save its details if it succeeds. |
 | Same request as a prior success | Return without moving money again. |
 | Same ID, different details | Throw `IllegalArgumentException` and keep the original record. |
@@ -236,7 +238,7 @@ Suppose a credit goes through but the caller never receives the reply. The calle
 #### Validation
 
 | Condition | Service behavior |
-| --- | --- |
+| :---: | :---: |
 | Unknown account, null or blank operational ID, nonpositive amount, or transfer to the same account | `IllegalArgumentException` |
 | Debit or transfer exceeds the source balance | `IllegalStateException` |
 | Credit or transfer would overflow a `long` balance | `ArithmeticException` |
@@ -245,8 +247,10 @@ Balances and amounts use integer units. Initial balances must be present and non
 
 ### Test coverage
 
+The test dashboard shows the recorded status, duration, and JUnit output for each test in the Standard, Database, and MCP sections. The hosted dashboard becomes available after the GitHub Pages deployment succeeds. [Open in English](https://maslri.github.io/concurrent-balance-service/en/) · [Open in Persian](https://maslri.github.io/concurrent-balance-service/fa/) · [Local setup](dashboard/README.md)
+
 | Suite | Invocations | What it checks |
-| --- | ---: | --- |
+| :---: | :---: | :---: |
 | [BalanceChangeTest](src/test/java/interview/balance/BalanceChangeTest.java) | 9 | Arithmetic, exact withdrawal, invalid amounts, insufficient funds, and overflow |
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | 2 | Competing withdrawals and progress on account B while account A is locked |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | 17 | Account routing, validation, transfer failure and atomicity, opposite-direction transfers, retries, ID conflicts, and 300 mixed operations with distinct IDs |
@@ -268,7 +272,7 @@ In the concurrency tests, latches let the workers start from a shared checkpoint
 These questions follow the challenge's README and technical review sections.
 
 | Question from the challenge | Answer for this implementation |
-| --- | --- |
+| :---: | :---: |
 | **Architecture. What is the overall structure? What are the main components?** | The Java interface `BalanceService` is the entry point for callers and the REST controller. The app uses `InMemoryBalanceService` by default and `SqlServerBalanceService` with the `db` profile. The controller handles HTTP, `BalanceChange` checks amounts and calculates balances, and the selected implementation owns updates and transaction history. See [Design](#design). |
 | **Concurrency. How did you make the service thread-safe, and why this approach?** | In memory mode, each account has its own `ReentrantLock`. SQL Server mode uses update locks within a database transaction, so the protection holds across app instances using the same database. Both approaches keep the balance read, check, and update under the same protection. A single global lock would make unrelated accounts wait for one another. |
 | **What happens when two operations run concurrently on one account?** | One update proceeds first. The other checks the balance after that update completes or rolls back. With 1,000 in the account and two distinct withdrawals of 700, exactly one succeeds and 300 remains. The order can vary and the final balance is predictable. |
@@ -281,7 +285,7 @@ These questions follow the challenge's README and technical review sections.
 #### Why use the optional infrastructure?
 
 | Technology | Why use it and what does it solve? | Trade-off |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | **REST** | Reviewers can exercise the service and its retry behavior from an HTTP client. | It adds request validation, error mapping, and tests for the HTTP contract. |
 | **SQL Server and Flyway** | SQL Server keeps state across app restarts and lets app instances share one transaction history. Flyway creates the same schema from a fresh database. | Connections, database locks, migrations, and the growing transaction history need to be managed. |
 | **MCP** | A local client can check balances, credit, debit, and transfer through the same service as REST. | It adds a protocol adapter and dependencies. The endpoint stays off until the `mcp` profile is enabled. |
@@ -289,20 +293,24 @@ These questions follow the challenge's README and technical review sections.
 
 **What is implemented, what is left, and what would come next?** The submission includes the core operations through REST and MCP, both storage modes, and concurrency and failure tests. Redis, Kafka, authentication, and a performance benchmark are outside this version. With more time, the next steps would be a retry policy for transient database failures and a benchmark comparing a busy account with traffic spread across multiple accounts. The [trade-offs](#trade-offs) section explains where requests can wait and what happens when old transaction records are deleted.
 
+</div>
+
 ---
+
+<div lang="fa" dir="rtl" align="right" style="font-family: Vazirmatn, sans-serif;">
 
 ## فارسی
 
 این پروژه با **Java 21** استعلام موجودی، واریز، برداشت و انتقال وجه را از طریق جاوا، REST و پروفایل اختیاری MCP ارائه می‌دهد. پیش‌فرض آن حافظه‌ای است و نسخه SQL Server می‌تواند موجودی و سابقه تراکنش‌ها را بعد از راه‌اندازی دوباره نگه دارد. در تست زیر، دو درخواست هم‌زمان می‌خواهند هرکدام ۷۰۰ واحد از حسابی با موجودی ۱۰۰۰ برداشت کنند. یکی موفق می‌شود، دیگری رد می‌شود و ۳۰۰ واحد در حساب می‌ماند.
 
 | سناریو | رفتار سرویس |
-| --- | --- |
+| :---: | :---: |
 | دو درخواست از یک موجودی برداشت می‌کنند | هر درخواست وقتی قفل را گرفت، مانده همان لحظه را می‌بیند و با همان عدد تصمیم می‌گیرد. |
 | انتقال رد می‌شود یا موجودی مقصد سرریز می‌کند | موجودی هیچ‌کدام از حساب‌ها تغییر نمی‌کند. |
 | درخواست موفق دوباره با همان شناسه و اطلاعات می‌رسد | فراخوانی بدون خطا تمام می‌شود و پول دوباره جابه‌جا نمی‌شود. |
 | شناسه یک تراکنش موفق برای درخواستی متفاوت استفاده می‌شود | سرویس درخواست جدید را به‌دلیل تعارض رد می‌کند. |
 
-[پاسخ به سؤال‌های پروژه](#پرسش-و-پاسخ-پروژه) · [ساخت و اجرای تست](#ساخت-و-اجرای-تست) · [رابط REST](#رابط-rest) · [راه‌اندازی دیتابیس](#دیتابیس-sql-server) · [دموی MCP](#دموی-mcp) · [طراحی](#طراحی) · [پوشش تست](#پوشش-تست)
+[پاسخ به سؤال‌های پروژه](#پرسش-و-پاسخ-پروژه) · [ساخت و اجرای تست](#ساخت-و-اجرای-تست) · [رابط REST](#رابط-rest) · [راه‌اندازی دیتابیس](#دیتابیس-sql-server) · [دموی MCP](#دموی-mcp) · [طراحی](#طراحی) · [پوشش تست](#پوشش-تست) · [داشبورد تست](dashboard/README.md#فارسی)
 
 ![دو برداشت هم‌زمان ۷۰۰ واحدی از موجودی ۱۰۰۰. یکی موفق می‌شود، دیگری رد می‌شود و مانده نهایی ۳۰۰ است.](docs/diagrams/concurrent-debit.gif)
 
@@ -312,15 +320,21 @@ These questions follow the challenge's README and technical review sections.
 
 برای اجرا **JDK 21** و **Maven 3.6.3 یا بالاتر** کافی است. ترمینال را در پوشه [pom.xml](pom.xml) باز کنید. بار اول ممکن است Maven بعضی وابستگی‌ها را دانلود کند.
 
+<div dir="ltr" align="left">
+
 ```sh
 mvn -v
 mvn test
 mvn package
 ```
 
+</div>
+
 اول ببینید که `mvn -v` نسخه ۲۱ جاوا را نشان می‌دهد. `mvn test` **۶۲ تست** از جمله تست‌های REST و MCP را بدون نیاز به Docker یا دیتابیس اجرا می‌کند. `mvn package` علاوه بر اجرای تست‌ها، فایل `target/balance-service-0.1.0-SNAPSHOT.jar` را می‌سازد.
 
 برای استفاده از سرویس در جاوا، یک [InMemoryBalanceService](src/main/java/interview/balance/InMemoryBalanceService.java) با موجودی‌های اولیه بسازید و همان نمونه را برای درخواست‌های بعدی نگه دارید. در مثال زیر درخواست انتقال دو بار فرستاده می‌شود و در نهایت مانده A برابر ۸۰۰ و مانده B برابر ۷۰۰ است.
+
+<div dir="ltr" align="left">
 
 ```java
 import interview.balance.BalanceService;
@@ -341,6 +355,8 @@ class Example {
 }
 ```
 
+</div>
+
 [BalanceApplication](src/main/java/interview/balance/BalanceApplication.java) برنامه را با Spring Boot راه می‌اندازد. مثال بالا و Controller هر دو متدهای [BalanceService](src/main/java/interview/balance/BalanceService.java) را صدا می‌زنند.
 
 ### رابط REST
@@ -348,7 +364,7 @@ class Example {
 برای اجرای نسخه حافظه‌ای در سیستم خودتان، دستور `mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1"` را بزنید. حساب A با ۱۰۰۰ و حساب B با ۵۰۰ شروع می‌شوند. دمو احراز هویت ندارد و برای اجرای محلی است.
 
 | متد و مسیر | ورودی | پاسخ موفق |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | `GET /api/v1/accounts/{accountId}/balance` | شناسه حساب در مسیر | `200` و JSON موجودی |
 | `POST /api/v1/accounts/{accountId}/credits` | `amount` و `transactionId` | `204` |
 | `POST /api/v1/accounts/{accountId}/debits` | `amount` و `transactionId` | `204` |
@@ -371,7 +387,7 @@ class Example {
 پروفایل `mcp` ابزارهای زیر را روی **`http://127.0.0.1:8080/mcp`** فعال می‌کند. همه ابزارها از همان سرویس REST استفاده می‌کنند و برای دمو به کلید API مدل نیاز ندارند.
 
 | ابزار | ورودی‌های اجباری |
-| --- | --- |
+| :---: | :---: |
 | موجودی `get_balance` | `accountId` |
 | واریز `credit` | `accountId`، `amount`، `transactionId` |
 | برداشت `debit` | `accountId`، `amount`، `transactionId` |
@@ -379,9 +395,13 @@ class Example {
 
 مبلغ باید عدد صحیح مثبت داخل گیومه باشد، مثل `"200"`. برای عملیات جدید شناسه تازه بدهید. اگر پاسخ موفق به دستتان نرسید، با همان شناسه و ورودی‌ها دوباره درخواست بدهید. همان رسید برمی‌گردد و موجودی دوباره تغییر نمی‌کند. اگر ورودی‌ها یا نوع عملیات عوض شوند، استفاده از شناسه قبلی خطا می‌دهد. REST و MCP سابقه تراکنش مشترک دارند.
 
+<div dir="ltr" align="left">
+
 ```powershell
 mvn spring-boot:run "-Dspring-boot.run.profiles=mcp"
 ```
+
+</div>
 
 آدرس بالا را به یک کلاینت محلی با پشتیبانی از Streamable HTTP بدهید یا نمونه PowerShell را در پنجره دیگری اجرا کنید. دستور `tools/list` هر چهار ابزار را نشان می‌دهد. نمونه ابتدا ۲۰۰ واحد به A واریز می‌کند، ۱۰۰ واحد از A برمی‌دارد و سپس درخواست انتقال ۲۰۰ واحد از A به B را دو بار می‌فرستد. هر دو بار همان رسید برمی‌گردد و انتقال فقط یک بار انجام می‌شود. در اجرای تازه، موجودی نهایی A برابر `"900"` و B برابر `"700"` است. برای استفاده از SQL Server با همین ابزارها، ابتدا متغیرهای دیتابیس را تنظیم کنید و برنامه را با `db,mcp` اجرا کنید. [نمونه درخواست‌های PowerShell](#local-mcp-demo)
 
@@ -399,7 +419,7 @@ flowchart LR
 ```
 
 | جزء | مسئولیت |
-| --- | --- |
+| :---: | :---: |
 | `InMemoryBalanceService` | اعتبارسنجی شناسه‌ها، پیدا کردن حساب‌ها، تعیین ترتیب قفل‌های انتقال و هماهنگ‌کردن درخواست‌های تکراری. حساب‌های اولیه به سازنده داده می‌شوند و فهرست حساب‌ها بعد از ساخت ثابت می‌ماند. |
 | `Account` | نگهداری موجودی و یک `ReentrantLock` برای هر حساب. خواندن، بررسی و نوشتن موجودی همان حساب با این قفل هماهنگ می‌شود. |
 | `BalanceChange` | محاسبه مانده جدید، رد مبلغ صفر یا منفی و برداشت بیش از موجودی، و تشخیص سرریز با `Math.addExact`. |
@@ -429,7 +449,7 @@ flowchart TD
 فرض کنید واریز انجام شده اما پاسخ به دست فراخواننده نرسیده است. می‌تواند همان درخواست را با همان شناسه دوباره بفرستد. اگر دو درخواست با یک شناسه هم‌زمان برسند، `ConcurrentHashMap.compute` باعث می‌شود بررسی سابقه آن شناسه به نوبت انجام شود. سرویس بعد از موفقیت، نوع عملیات، شناسه حساب‌ها و مبلغ را ذخیره می‌کند تا بتواند فرق بین تکرار همان درخواست و استفاده از شناسه برای کاری دیگر را تشخیص دهد.
 
 | وضعیت شناسه تراکنش | رفتار |
-| --- | --- |
+| :---: | :---: |
 | شناسه تازه | سرویس عملیات را اجرا می‌کند و اگر موفق شد، جزئیات را نگه می‌دارد. |
 | همان درخواست قبلاً موفق شده | فراخوانی تمام می‌شود و پول دوباره جابه‌جا نمی‌شود. |
 | شناسه یکی است ولی جزئیات فرق دارند | سرویس `IllegalArgumentException` می‌دهد و سابقه قبلی را نگه می‌دارد. |
@@ -442,7 +462,7 @@ flowchart TD
 #### اعتبارسنجی
 
 | شرط | رفتار سرویس |
-| --- | --- |
+| :---: | :---: |
 | حساب ناشناخته، شناسه تهی یا خالی، مبلغ صفر یا منفی، یا انتقال به همان حساب | `IllegalArgumentException` |
 | مبلغ برداشت یا انتقال بیشتر از موجودی مبدأ باشد | `IllegalStateException` |
 | واریز یا انتقال باعث سرریز مانده از محدوده `long` شود | `ArithmeticException` |
@@ -451,8 +471,10 @@ flowchart TD
 
 ### پوشش تست
 
+داشبورد، وضعیت، زمان اجرا و خروجی JUnit هر تست را در سه بخش عادی، دیتابیس و MCP نشان می‌دهد. نسخهٔ آنلاین پس از انتشار موفق روی GitHub Pages در دسترس است. [داشبورد فارسی](https://maslri.github.io/concurrent-balance-service/fa/) · [داشبورد انگلیسی](https://maslri.github.io/concurrent-balance-service/en/) · [راهنمای اجرای محلی](dashboard/README.md#فارسی)
+
 | مجموعه تست | تعداد اجرا | موارد بررسی |
-| --- | ---: | --- |
+| :---: | :---: | :---: |
 | [BalanceChangeTest](src/test/java/interview/balance/BalanceChangeTest.java) | ۹ | محاسبه مانده، برداشت کل موجودی، مبلغ نامعتبر، کمبود موجودی و سرریز |
 | [AccountTest](src/test/java/interview/balance/AccountTest.java) | ۲ | رقابت دو برداشت و ادامه عملیات حساب B در حالی که قفل A گرفته شده است |
 | [InMemoryBalanceServiceTest](src/test/java/interview/balance/InMemoryBalanceServiceTest.java) | ۱۷ | پیدا کردن حساب، اعتبارسنجی، خطا و اتمیک بودن انتقال، انتقال‌های معکوس هم‌زمان، تکرار و تعارض شناسه، و ۳۰۰ عملیات ترکیبی با شناسه‌های متفاوت |
@@ -474,7 +496,7 @@ flowchart TD
 این پرسش‌ها از بخش‌های README و بررسی فنی صورت‌مسئله آمده‌اند.
 
 | سؤال صورت‌مسئله | پاسخ در این پروژه |
-| --- | --- |
+| :---: | :---: |
 | **ساختار کلی راهکار چیست؟ اجزای اصلی سیستم چه هستند؟** | فراخواننده جاوا و کنترلر REST هر دو با `BalanceService` کار می‌کنند. حالت پیش‌فرض از `InMemoryBalanceService` و پروفایل `db` از `SqlServerBalanceService` استفاده می‌کند. کنترلر مسئول HTTP است، `BalanceChange` مبلغ و مانده را بررسی و محاسبه می‌کند و پیاده‌سازی سرویس تغییر مانده و سابقه تراکنش‌ها را مدیریت می‌کند. [نمودار طراحی](#طراحی) |
 | **Thread safety را چطور تضمین کردید و چرا این روش را انتخاب کردید؟** | در نسخه حافظه‌ای هر حساب `ReentrantLock` خودش را دارد. در SQL Server خواندن و تغییر مانده زیر قفل دیتابیس و در یک تراکنش انجام می‌شود تا چند نمونه برنامه هم هماهنگ باشند. خواندن، بررسی و نوشتن مانده با همان قفل محافظت می‌شوند. قفل سراسری باعث می‌شد حساب‌های مستقل هم منتظر یکدیگر بمانند. |
 | **در عملیات هم‌زمان روی یک حساب چه اتفاقی می‌افتد؟** | یکی اول تغییر را انجام می‌دهد و دیگری پس از پایان آن عملیات، موجودی را می‌خواند. اگر حساب ۱۰۰۰ واحد داشته باشد و دو برداشت مستقل ۷۰۰ واحدی برسند، دقیقاً یکی موفق می‌شود و ۳۰۰ واحد می‌ماند. اینکه کدام درخواست اول اجرا شود به زمان‌بندی بستگی دارد. |
@@ -487,10 +509,12 @@ flowchart TD
 #### چرا از زیرساخت‌های اختیاری استفاده کردید؟
 
 | فناوری | چرا انتخاب شد و چه مشکلی را حل می‌کند؟ | هزینه |
-| --- | --- | --- |
+| :---: | :---: | :---: |
 | **REST** | ارزیاب می‌تواند با یک ابزار HTTP، خود سرویس و رفتار درخواست تکراری را امتحان کند. | اعتبارسنجی ورودی، نگاشت خطا و تست قرارداد HTTP هم لازم می‌شوند. |
 | **SQL Server و Flyway** | با SQL Server مانده‌ها و سابقه تراکنش بعد از راه‌اندازی دوباره برنامه باقی می‌مانند و بین نمونه‌های سرویس مشترک‌اند. Flyway ساخت همان جدول‌ها را در یک دیتابیس خالی تکرارپذیر می‌کند. | اتصال، قفل‌های دیتابیس، migration و رشد سابقه نیاز به مدیریت دارند. |
 | **MCP** | یک کلاینت محلی می‌تواند موجودی بگیرد و واریز، برداشت و انتقال را از همان سرویس REST انجام دهد. | یک رابط ارتباطی و وابستگی اضافه دارد. مسیر تا زمان فعال‌کردن پروفایل `mcp` خاموش است. |
 | **Docker Compose و Testcontainers** | Compose بالا آوردن SQL Server محلی را ساده می‌کند. Testcontainers هم برای تست SQL و رفتار واقعی تراکنش، یک SQL Server جداگانه می‌سازد. | مجموعه تست دیتابیس به Docker و دریافت ایمیج در اولین اجرا نیاز دارد. ۶۲ تست پیش‌فرض بدون آن اجرا می‌شوند. |
 
 **چه بخش‌هایی انجام شدند، چه چیزهایی باقی مانده و با زمان بیشتر چطور ادامه می‌دادید؟** عملیات اصلی از REST و MCP، هر دو روش ذخیره‌سازی و تست‌های رقابت و خطا پیاده شده‌اند. Redis، Kafka، احراز هویت و بنچمارک در محدوده این نسخه نیستند. در ادامه ابتدا برای خطاهای گذرای دیتابیس سیاست retry تعریف می‌کردم، بعد کارایی یک حساب پرترافیک را با بار پخش‌شده بین چند حساب مقایسه می‌کردم. محدودیت‌های نگهداری سابقه و محل انتظار درخواست‌ها در [ملاحظات طراحی](#ملاحظات-طراحی) آمده‌اند.
+
+</div>
