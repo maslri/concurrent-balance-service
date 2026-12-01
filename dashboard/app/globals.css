@@ -67,7 +67,7 @@ html[lang="en"] .navigation p { text-transform: uppercase; letter-spacing: .11em
 .guide-index { position: sticky; inset-block-start: 18px; display: grid; gap: 8px; padding: 17px; }
 .guide-index a { color: var(--purple); line-height: 1.5; }
 .guide-index a:hover { text-decoration: underline; }
-.guide-sections { display: grid; gap: 14px; min-inline-size: 0; }
+.guide-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .guide-card { padding: clamp(16px, 3vw, 24px); scroll-margin-block-start: 16px; }
 .guide-card h2 { margin: 0 0 12px; font-size: 21px; }
 .guide-card p { margin: 0 0 8px; color: var(--muted); line-height: 1.7; }
