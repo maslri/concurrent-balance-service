@@ -28,6 +28,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,17 +86,39 @@ class SqlServerBalanceServiceIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(1200));
 
-        mockMvc.perform(post("/mcp")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
-                        .header("MCP-Protocol-Version", "2025-03-26")
-                        .content("""
-                                {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
-                                    "name":"get_balance","arguments":{"accountId":"A"}
-                                }}
-                                """))
+        callMcpTool("get_balance", "{\"accountId\":\"A\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.structuredContent.balance").value("1200"));
+    }
+
+    @Test
+    void concurrentMcpTransferRetriesApplyOnceOnSqlServer() throws Exception {
+        String arguments = """
+                {"sourceAccountId":"A","destinationAccountId":"B","amount":"200","transactionId":"sql-mcp-transfer"}
+                """;
+        Callable<Void> transfer = () -> {
+            callMcpTool("transfer", arguments)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.structuredContent.status").value("ok"));
+            return null;
+        };
+        concurrently(transfer, transfer);
+
+        assertEquals(800L, service.getBalance("A"));
+        assertEquals(700L, service.getBalance("B"));
+        assertEquals(1, transactionCount());
+    }
+
+    private ResultActions callMcpTool(String name, String arguments) throws Exception {
+        return mockMvc.perform(post("/mcp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+                .header("MCP-Protocol-Version", "2025-03-26")
+                .content("""
+                        {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+                            "name":"%s","arguments":%s
+                        }}
+                        """.formatted(name, arguments)));
     }
 
     @Test
